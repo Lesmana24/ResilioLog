@@ -71,6 +71,25 @@ function formatClockTime(iso: string, lang: AppLanguage): string {
   return lang === 'id' ? `${formatted} WIB` : formatted;
 }
 
+function formatEntryDateTime(
+  wallTime: string | undefined,
+  clock: number,
+  lang: AppLanguage,
+): string {
+  if (!wallTime) return `c:${clock}`;
+  if (wallTime.includes('T')) {
+    const d = new Date(wallTime);
+    const datePart = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const timePart = d.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
+    return lang === 'id' ? `${datePart}, ${timePart} WIB` : `${datePart}, ${timePart}`;
+  }
+  return wallTime;
+}
+
 export function CommandCenterScreen({
   lang,
   onChangeLang,
@@ -1376,6 +1395,7 @@ export function CommandCenterScreen({
                     <thead>
                       <tr className="border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
                         <th className="pb-2">Tag (Lamport)</th>
+                        <th className="pb-2">{lang === 'en' ? 'Time' : 'Waktu'}</th>
                         <th className="pb-2">{lang === 'en' ? 'Kind' : 'Jenis'}</th>
                         <th className="pb-2">{lang === 'en' ? 'Commodity' : 'Komoditas'}</th>
                         <th className="pb-2">{lang === 'en' ? 'Qty' : 'Jumlah'}</th>
@@ -1389,6 +1409,9 @@ export function CommandCenterScreen({
                         return (
                           <tr key={tag} className={isOverride ? 'bg-amber-50/70' : ''}>
                             <td className="py-2.5 font-mono text-[11px] text-slate-600">{tag}</td>
+                            <td className="py-2.5 font-mono text-[11px] whitespace-nowrap text-slate-600">
+                              {formatEntryDateTime(el.wallTime, el.ts.c, lang)}
+                            </td>
                             <td className="py-2.5">
                               <span
                                 className={`rounded px-2 py-0.5 text-[11px] font-bold ${
