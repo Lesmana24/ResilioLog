@@ -117,6 +117,7 @@ export function CommandCenterScreen({
     dispatch: CourierDispatch;
     qrText: string;
   } | null>(null);
+  const [copiedDispatchQr, setCopiedDispatchQr] = useState(false);
 
   const sembako = useMemo(
     () => items.find((i) => i.id === 'sembako') ?? items[0],
@@ -1639,11 +1640,29 @@ export function CommandCenterScreen({
                           type="button"
                           onClick={() => {
                             void navigator.clipboard?.writeText(activeDispatchQr.qrText);
+                            setCopiedDispatchQr(true);
+                            window.setTimeout(() => setCopiedDispatchQr(false), 2000);
                           }}
-                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-[#0F172A] hover:bg-slate-50"
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold transition-colors ${
+                            copiedDispatchQr
+                              ? 'border-emerald-300 bg-emerald-50 text-[#059669]'
+                              : 'border-slate-300 bg-white text-[#0F172A] hover:bg-slate-50'
+                          }`}
                         >
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>{lang === 'en' ? 'Copy RLD1 Code' : 'Salin Kode RLD1'}</span>
+                          {copiedDispatchQr ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          <span>
+                            {copiedDispatchQr
+                              ? lang === 'en'
+                                ? 'Copied!'
+                                : 'Tersalin!'
+                              : lang === 'en'
+                                ? 'Copy RLD1 Code'
+                                : 'Salin Kode RLD1'}
+                          </span>
                         </button>
                       </div>
                     </div>

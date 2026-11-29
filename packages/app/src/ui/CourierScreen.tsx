@@ -90,6 +90,7 @@ export function CourierScreen({
   const [autoCycle, setAutoCycle] = useState(true);
   const [frameIndex, setFrameIndex] = useState(0);
   const [frameInput, setFrameInput] = useState('');
+  const [copiedFrame, setCopiedFrame] = useState(false);
   const [logFilter, setLogFilter] = useState<'all' | 'receive' | 'issue' | 'override_issue'>('all');
 
   const qrBundle = useMemo(() => getQrChunks(), [getQrChunks, distributionEntries, items]);
@@ -455,11 +456,23 @@ export function CourierScreen({
                         type="button"
                         onClick={() => {
                           void navigator.clipboard?.writeText(activeFrame);
+                          setCopiedFrame(true);
+                          window.setTimeout(() => setCopiedFrame(false), 2000);
                         }}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A] hover:bg-slate-50"
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          copiedFrame
+                            ? 'border-emerald-300 bg-emerald-50 text-[#059669]'
+                            : 'border-slate-300 bg-white text-[#0F172A] hover:bg-slate-50'
+                        }`}
                       >
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Copy</span>
+                        {copiedFrame ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>
+                          {copiedFrame ? (lang === 'en' ? 'Copied!' : 'Tersalin!') : 'Copy'}
+                        </span>
                       </button>
                     </div>
                   </div>

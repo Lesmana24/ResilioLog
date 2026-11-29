@@ -98,6 +98,7 @@ export function P2PSyncScreen({
   const [autoCycle, setAutoCycle] = useState(true);
   const [frameIndex, setFrameIndex] = useState(0);
   const [frameInput, setFrameInput] = useState('');
+  const [copiedFrame, setCopiedFrame] = useState(false);
   const [syncingMesh, setSyncingMesh] = useState(false);
 
   const qrBundle = useMemo(() => getQrChunks(), [getQrChunks, distributionEntries, items]);
@@ -399,11 +400,29 @@ export function P2PSyncScreen({
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigator.clipboard?.writeText(activeFrame)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-slate-200/70 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#0F172A]"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(activeFrame);
+                      setCopiedFrame(true);
+                      window.setTimeout(() => setCopiedFrame(false), 2000);
+                    }}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                      copiedFrame
+                        ? 'bg-emerald-100 text-[#059669]'
+                        : 'bg-slate-200/70 text-[#0F172A]'
+                    }`}
                   >
-                    <Copy className="h-3 w-3" />{' '}
-                    {lang === 'en' ? 'Copy Frame' : 'Salin Frame'}
+                    {copiedFrame ? (
+                      <CheckCircle2 className="h-3 w-3" />
+                    ) : (
+                      <Copy className="h-3 w-3" />
+                    )}{' '}
+                    {copiedFrame
+                      ? lang === 'en'
+                        ? 'Copied!'
+                        : 'Tersalin!'
+                      : lang === 'en'
+                        ? 'Copy Frame'
+                        : 'Salin Frame'}
                   </button>
                   <button
                     type="button"
