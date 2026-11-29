@@ -1,17 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowUpRight,
   Check,
-  Clock,
-  Compass,
   Copy,
   Download,
   GitCompareArrows,
   LogOut,
   Map as MapIcon,
-  MapPin,
-  Package,
   PieChart,
   QrCode,
   RefreshCw,
@@ -22,7 +16,6 @@ import {
   Truck,
   User,
   X,
-  Zap,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { DistributionEntry, ItemId, Tag, TopUpRequest } from '@resiliolog/crdt-core';
@@ -407,9 +400,6 @@ export function CommandCenterScreen({
           {/* Desktop Top Header */}
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-5 py-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-[#0F172A]">
-                <MapPin className="h-4 w-4" />
-              </div>
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-display text-sm font-bold">
@@ -576,9 +566,8 @@ export function CommandCenterScreen({
           {/* 4 Compact KPI Cards */}
           <section className="grid grid-cols-1 gap-3 px-5 pb-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 <span>{lang === 'en' ? 'Total Logistics (Node)' : 'Total Logistik (Simpul)'}</span>
-                <Package className="h-4 w-4 text-slate-400" />
               </div>
               <div className="font-display text-xl font-extrabold tabular-nums">
                 {totalUnits.toLocaleString()}{' '}
@@ -586,8 +575,7 @@ export function CommandCenterScreen({
                   {lang === 'en' ? 'units' : 'unit'}
                 </span>
               </div>
-              <div className="flex items-center gap-1 text-[11px] font-semibold text-[#059669]">
-                <ArrowUpRight className="h-3.5 w-3.5" />
+              <div className="text-[11px] font-semibold text-[#059669]">
                 <span>{lang === 'en' ? 'Log Integrity 100%' : 'Integritas Log 100%'}</span>
               </div>
             </div>
@@ -635,17 +623,13 @@ export function CommandCenterScreen({
             </div>
 
             <div className="flex flex-col justify-between gap-1.5 rounded-xl border border-amber-200 bg-white p-3 shadow-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
-                  {lang === 'en' ? 'Overrides Audited' : 'Audit Override Darurat'}
-                </span>
-                <ShieldCheck className="h-4 w-4 text-[#B45309]" />
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[#B45309]">
+                <span>{lang === 'en' ? 'Overrides Audited' : 'Audit Override Darurat'}</span>
               </div>
               <div className="font-display text-xl font-extrabold text-[#B45309] tabular-nums">
                 {overrideEntries.length + 1}
               </div>
-              <div className="flex items-center gap-1 text-[11px] text-slate-500">
-                <Clock className="h-3.5 w-3.5" />
+              <div className="text-[11px] text-slate-500">
                 <span>
                   {ratifiedOverrides.length} {lang === 'en' ? 'ratified' : 'teratifikasi'}
                 </span>
@@ -661,14 +645,11 @@ export function CommandCenterScreen({
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-2.5">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <Compass className="h-4 w-4 text-[#0F172A]" />
-                        <h2 className="font-display text-sm font-bold">
-                          {lang === 'en'
-                            ? 'Sectoral Distribution & Quota Map'
-                            : 'Peta Sebaran & Ketersediaan Sektoral'}
-                        </h2>
-                      </div>
+                      <h2 className="font-display text-sm font-bold">
+                        {lang === 'en'
+                          ? 'Sectoral Distribution & Quota Map'
+                          : 'Peta Sebaran & Ketersediaan Sektoral'}
+                      </h2>
                       <p className="text-[11px] text-slate-500">
                         {lang === 'en'
                           ? 'Click a post pin to inspect live stock & Bounded Counter rights'
@@ -883,8 +864,7 @@ export function CommandCenterScreen({
                             selectedPostId === 'posko-b07' ? 'ring-2 ring-[#0F172A]/30' : ''
                           }`}
                         >
-                          <div className="flex items-center gap-1 text-[11px] font-bold text-[#059669]">
-                            <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
+                          <div className="text-[11px] font-bold text-[#059669]">
                             Posko B-07
                           </div>
                           <div className="font-mono text-[10px] font-semibold text-slate-700">
@@ -893,13 +873,6 @@ export function CommandCenterScreen({
                         </div>
                       </button>
                     )}
-
-                    {/* Courier badge */}
-                    <div className="absolute left-[46%] top-[20%] flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-md border border-slate-700 bg-[#0F172A] px-2.5 py-1 text-[11px] font-bold text-white shadow-md">
-                      <Truck className="h-3.5 w-3.5 text-[#059669]" />
-                      <span>{lang === 'en' ? 'Fleet #02 En Route' : 'Armada #02 Bergerak'}</span>
-                      <span className="font-mono font-normal text-slate-300">• ETA 14m</span>
-                    </div>
                   </div>
 
                   {/* Interactive Pin Detail Card */}
@@ -1109,8 +1082,7 @@ export function CommandCenterScreen({
                     <div className="flex flex-col gap-2 rounded-xl border border-red-200 bg-slate-50 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#DC2626]">
-                            <AlertTriangle className="h-3.5 w-3.5" />
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#DC2626]">
                             {poskoA04Critical
                               ? `${lang === 'en' ? 'Critical Quota' : 'Kuota Kritis'} (${poskoA04Pct.toFixed(0)}%) • Posko A-04`
                               : `${lang === 'en' ? 'Quota Replenished' : 'Kuota Terisi'} • Posko A-04`}
@@ -1171,8 +1143,7 @@ export function CommandCenterScreen({
                       >
                         <div className="flex items-start justify-between">
                           <div>
-                            <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
-                              <Zap className="h-3.5 w-3.5" />
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
                               {lang === 'en'
                                 ? 'Emergency Override (Live)'
                                 : 'Emergency Override (Langsung)'}
@@ -1208,8 +1179,7 @@ export function CommandCenterScreen({
                     <div className="flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50/60 p-3">
                       <div className="flex items-start justify-between">
                         <div>
-                          <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
-                            <Zap className="h-3.5 w-3.5" />
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309]">
                             Emergency Override
                           </span>
                           <div className="mt-0.5 font-display text-sm font-bold">
