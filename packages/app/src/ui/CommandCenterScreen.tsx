@@ -1105,7 +1105,7 @@ export function CommandCenterScreen({
                   </div>
 
                   {/* Top-Up Request Card with Approve Reroute */}
-                  {matchesTopUp && (
+                  {(openSembakoReq || poskoA04Critical) && matchesTopUp && (
                     <div className="flex flex-col gap-2 rounded-xl border border-red-200 bg-slate-50 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -1252,7 +1252,7 @@ export function CommandCenterScreen({
                   )}
 
                   {/* Auto-rebalance shortcut */}
-                  {matchesAutoRebalance && (
+                  {(openSembakoReq || poskoA04Critical) && matchesAutoRebalance && (
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                       <div>
                         <div className="text-[11px] font-bold uppercase text-[#059669]">
