@@ -28,6 +28,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import type { DistributionEntry, ItemId, Tag, TopUpRequest } from '@resiliolog/crdt-core';
 import type { AppLanguage } from '../engine/errorMessages';
 import { COPY } from '../i18n/translations';
+import { computePostItems } from '../state/postView';
 import type { ItemViewModel } from '../state/useReplica';
 import {
   encodeCourierDispatchQr,
@@ -132,8 +133,38 @@ export function CommandCenterScreen({
     [topUpRequests],
   );
 
-  const criticalPostCount = (poskoA04Critical ? 1 : 0) + 1;
-  const criticalPostsLabel = poskoA04Critical ? 'Posko A-04, C-02' : 'Posko C-02';
+  const c02Items = useMemo(
+    () => computePostItems('POSKO-C02', items, distributionEntries),
+    [items, distributionEntries],
+  );
+  const b07Items = useMemo(
+    () => computePostItems('POSKO-B07', items, distributionEntries),
+    [items, distributionEntries],
+  );
+
+  const c02SembakoItem = useMemo(
+    () => c02Items.find((i) => i.id === 'sembako') ?? c02Items[0],
+    [c02Items],
+  );
+  const c02Pct = c02SembakoItem ? c02SembakoItem.remainingRatio * 100 : 12.5;
+  const c02Critical = c02Pct <= 15;
+
+  const b07SembakoItem = useMemo(
+    () => b07Items.find((i) => i.id === 'sembako') ?? b07Items[0],
+    [b07Items],
+  );
+
+  const criticalPostCount = (poskoA04Critical ? 1 : 0) + (c02Critical ? 1 : 0);
+  const criticalPostsLabel =
+    poskoA04Critical && c02Critical
+      ? 'Posko A-04, C-02'
+      : poskoA04Critical
+        ? 'Posko A-04'
+        : c02Critical
+          ? 'Posko C-02'
+          : lang === 'en'
+            ? 'None'
+            : 'Tidak ada';
 
   const lastUplink = cursors[0]?.lastSyncAt
     ? formatClockTime(cursors[0].lastSyncAt, lang)
@@ -170,33 +201,8 @@ export function CommandCenterScreen({
     );
   }, [items, query]);
 
-  const postDetails = useMemo(() => {
-    const computePostAdjustment = (postTag: string) => {
-      const upperTag = postTag.toUpperCase();
-      const deltas: Record<string, number> = {};
-      for (const { el } of distributionEntries) {
-        const hay = `${el.counterparty ?? ''} ${el.reason ?? ''} ${el.note ?? ''}`.toUpperCase();
-        if (!hay.includes(upperTag) && !hay.includes(upperTag.replace('-', ' '))) continue;
-        const sign = el.kind === 'receive' ? 1 : -1;
-        deltas[el.itemId] = (deltas[el.itemId] ?? 0) + sign * el.qty;
-      }
-      return deltas;
-    };
-
-    const c02Deltas = computePostAdjustment('POSKO-C02');
-    const c02Sembako = Math.max(0, 64 + (c02Deltas['sembako'] ?? 0));
-    const c02Air = Math.max(0, 110 + (c02Deltas['air-19l'] ?? 0));
-    const c02Trauma = Math.max(0, 45 + (c02Deltas['trauma-kit'] ?? 0));
-    const c02SembakoRights = Math.min(80, Math.max(0, 10 + (c02Deltas['sembako'] ?? 0)));
-    const c02Pct = Math.round((c02SembakoRights / 80) * 1000) / 10;
-    const c02Critical = c02Pct <= 15;
-
-    const b07Deltas = computePostAdjustment('POSKO-B07');
-    const b07Sembako = Math.max(0, 540 + (b07Deltas['sembako'] ?? 0));
-    const b07Air = Math.max(0, 820 + (b07Deltas['air-19l'] ?? 0));
-    const b07Trauma = Math.max(0, 92 + (b07Deltas['trauma-kit'] ?? 0));
-
-    return {
+  const postDetails = useMemo(
+    () => ({
       'posko-a04': {
         id: 'posko-a04' as const,
         name: 'Posko A-04',
@@ -243,23 +249,11 @@ export function CommandCenterScreen({
               ? 'Safe'
               : 'Aman'
         }`,
-        commodities: [
-          {
-            name: 'Paket Sembako',
-            stock: `${c02Sembako} Koli`,
-            rights: `${c02SembakoRights} / 80`,
-          },
-          {
-            name: 'Air Bersih 19L',
-            stock: `${c02Air} Unit`,
-            rights: `${Math.min(150, Math.max(0, 25 + (c02Deltas['air-19l'] ?? 0)))} / 150`,
-          },
-          {
-            name: 'Obat Trauma Kit B',
-            stock: `${c02Trauma} Set`,
-            rights: `${Math.min(50, Math.max(0, 45 + (c02Deltas['trauma-kit'] ?? 0)))} / 50`,
-          },
-        ],
+        commodities: c02Items.slice(0, 3).map((item) => ({
+          name: item.name,
+          stock: `${item.stock} ${item.unit}`,
+          rights: `${item.localRights} / ${item.granted}`,
+        })),
       },
       'posko-b07': {
         id: 'posko-b07' as const,
@@ -267,14 +261,15 @@ export function CommandCenterScreen({
         sector: lang === 'en' ? 'South Coast' : 'Pesisir Selatan',
         critical: false,
         statusLabel: '185% Surplus',
-        commodities: [
-          { name: 'Paket Sembako', stock: `${b07Sembako} Koli`, rights: '200 / 200' },
-          { name: 'Air Bersih 19L', stock: `${b07Air} Unit`, rights: '400 / 400' },
-          { name: 'Obat Trauma Kit B', stock: `${b07Trauma} Set`, rights: '60 / 60' },
-        ],
+        commodities: b07Items.slice(0, 3).map((item) => ({
+          name: item.name,
+          stock: `${item.stock} ${item.unit}`,
+          rights: `${item.localRights} / ${item.granted}`,
+        })),
       },
-    };
-  }, [lang, poskoA04Critical, poskoA04Pct, sembako, airItem, traumaItem, distributionEntries]);
+    }),
+    [lang, poskoA04Critical, poskoA04Pct, sembako, airItem, traumaItem, c02Critical, c02Pct, c02Items, b07Items],
+  );
 
   const selectedPost = selectedPostId ? postDetails[selectedPostId] : null;
 
@@ -817,17 +812,34 @@ export function CommandCenterScreen({
                         selectedPostId === 'posko-c02' ? 'z-20 scale-105' : 'z-10 hover:scale-105'
                       }`}
                     >
-                      <div className="flex h-4 w-4 items-center justify-center rounded-full border-2 border-white bg-[#DC2626] shadow-md">
+                      <div
+                        className={`flex h-4 w-4 items-center justify-center rounded-full border-2 border-white shadow-md ${
+                          c02Critical ? 'bg-[#DC2626]' : 'bg-[#059669]'
+                        }`}
+                      >
                         <span className="h-1.5 w-1.5 rounded-full bg-white" />
                       </div>
                       <div
-                        className={`mt-1 rounded-md border border-red-300 bg-white px-2 py-0.5 text-center shadow-xs ${
-                          selectedPostId === 'posko-c02' ? 'ring-2 ring-[#0F172A]/30' : ''
-                        }`}
+                        className={`mt-1 rounded-md border bg-white px-2 py-0.5 text-center shadow-xs ${
+                          c02Critical ? 'border-red-300' : 'border-emerald-300'
+                        } ${selectedPostId === 'posko-c02' ? 'ring-2 ring-[#0F172A]/30' : ''}`}
                       >
-                        <div className="text-[11px] font-bold text-[#DC2626]">Posko C-02</div>
+                        <div
+                          className={`text-[11px] font-bold ${
+                            c02Critical ? 'text-[#DC2626]' : 'text-[#059669]'
+                          }`}
+                        >
+                          Posko C-02
+                        </div>
                         <div className="font-mono text-[10px] font-medium text-slate-600">
-                          12.5% {lang === 'en' ? 'Critical' : 'Kritis'}
+                          {c02Pct.toFixed(1)}%{' '}
+                          {c02Critical
+                            ? lang === 'en'
+                              ? 'Critical'
+                              : 'Kritis'
+                            : lang === 'en'
+                              ? 'Safe'
+                              : 'Aman'}
                         </div>
                       </div>
                     </button>
@@ -981,9 +993,19 @@ export function CommandCenterScreen({
                             id: 'posko-c02' as const,
                             post: 'Posko C-02',
                             sector: lang === 'en' ? 'West Slope' : 'Lereng Barat',
-                            badge: `12.5% ${lang === 'en' ? 'Critical' : 'Kritis'}`,
-                            critical: true,
-                            rights: '10 / 80',
+                            badge: `${c02Pct.toFixed(1)}% ${
+                              c02Critical
+                                ? lang === 'en'
+                                  ? 'Critical'
+                                  : 'Kritis'
+                                : lang === 'en'
+                                  ? 'Safe'
+                                  : 'Aman'
+                            }`,
+                            critical: c02Critical,
+                            rights: c02SembakoItem
+                              ? `${c02SembakoItem.localRights} / ${c02SembakoItem.granted}`
+                              : '10 / 80',
                           },
                           {
                             id: 'posko-b07' as const,
@@ -991,7 +1013,9 @@ export function CommandCenterScreen({
                             sector: lang === 'en' ? 'South Coast' : 'Pesisir Selatan',
                             badge: '185% Surplus',
                             critical: false,
-                            rights: '200 / 200',
+                            rights: b07SembakoItem
+                              ? `${b07SembakoItem.localRights} / ${b07SembakoItem.granted}`
+                              : '200 / 200',
                           },
                         ]
                           .filter((r) =>

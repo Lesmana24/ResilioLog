@@ -24,6 +24,7 @@ import {
 import type { DistributionEntry, ItemId, Tag } from '@resiliolog/crdt-core';
 import type { AppLanguage } from '../engine/errorMessages';
 import { COPY } from '../i18n/translations';
+import { computePostItems, normalizePostId } from '../state/postView';
 import type { ItemViewModel } from '../state/useReplica';
 import { MobileBottomNav, type MobileTab } from './MobileBottomNav';
 
@@ -129,9 +130,14 @@ export function InventarisScreen({
   const [overrideError, setOverrideError] = useState<string | null>(null);
   const [insufficientRightsPrompt, setInsufficientRightsPrompt] = useState(false);
 
+  const postItems = useMemo(
+    () => computePostItems(normalizePostId(officerId), items, distributionEntries),
+    [officerId, items, distributionEntries],
+  );
+
   const selectedItem = useMemo(
-    () => items.find((i) => i.id === selectedItemId) ?? items[0],
-    [items, selectedItemId],
+    () => postItems.find((i) => i.id === selectedItemId) ?? postItems[0],
+    [postItems, selectedItemId],
   );
 
   const quotaPct = selectedItem
@@ -381,7 +387,7 @@ export function InventarisScreen({
                     }}
                     className="h-[50px] w-full appearance-none rounded-xl bg-slate-100 px-3.5 pr-10 font-display text-sm font-bold text-[#0F172A] focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#0F172A]/20"
                   >
-                    {items.map((item) => (
+                    {postItems.map((item) => (
                       <option key={item.id} value={item.id}>
                         {item.name} ({item.stock} {item.unit})
                       </option>
