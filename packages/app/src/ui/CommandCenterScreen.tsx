@@ -37,7 +37,6 @@ interface CommandCenterScreenProps {
   lang: AppLanguage;
   onChangeLang: (lang: AppLanguage) => void;
   officerId: string;
-  isOnline: boolean;
   onLogout: () => void;
   items: ItemViewModel[];
   distributionEntries: ReadonlyArray<{ tag: Tag; el: DistributionEntry }>;
@@ -87,7 +86,6 @@ export function CommandCenterScreen({
   lang,
   onChangeLang,
   officerId,
-  isOnline,
   onLogout,
   items,
   distributionEntries,
@@ -405,37 +403,12 @@ export function CommandCenterScreen({
                   <span className="font-display text-sm font-bold">
                     {lang === 'en' ? 'Regional Disaster Command Post' : 'Posko Komando Wilayah Bencana'}
                   </span>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                    {lang === 'en' ? 'Sector Alfa-7' : 'Sektor Alfa-7'}
-                  </span>
                 </div>
                 <span className="text-[11px] text-slate-500">{t.cmdSubtitle}</span>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div
-                className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                  isOnline
-                    ? 'border-emerald-200 bg-emerald-50 text-[#059669]'
-                    : 'border-amber-200 bg-amber-50 text-[#B45309]'
-                }`}
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    isOnline ? 'animate-pulse bg-[#059669]' : 'bg-[#B45309]'
-                  }`}
-                />
-                <span>
-                  {isOnline
-                    ? lang === 'en'
-                      ? 'Online Auto-Sync'
-                      : 'Online Auto-Sync'
-                    : lang === 'en'
-                      ? 'Offline (QR / Mesh)'
-                      : 'Offline (QR / Mesh)'}
-                </span>
-              </div>
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-[#059669]" />
                 <span>
