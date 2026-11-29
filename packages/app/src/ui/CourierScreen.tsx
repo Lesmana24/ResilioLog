@@ -56,12 +56,14 @@ function tileLabel(name: string, lang: AppLanguage): string {
 function formatEntryTime(wallTime: string | undefined, clock: number, lang: AppLanguage): string {
   if (!wallTime) return `c:${clock}`;
   if (wallTime.includes('T')) {
-    const t = new Date(wallTime).toLocaleTimeString('en-GB', {
+    const d = new Date(wallTime);
+    const datePart = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    const timePart = d.toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
     });
-    return lang === 'id' ? `${t} WIB` : t;
+    return lang === 'id' ? `${datePart}, ${timePart} WIB` : `${datePart}, ${timePart}`;
   }
   return wallTime;
 }
