@@ -463,7 +463,7 @@ export function CommandCenterScreen({
                   </span>
                   <span className="text-slate-300">•</span>
                   <span className="font-medium text-slate-500">
-                    {lang === 'en' ? '18 Connected Sector Nodes' : '18 Simpul Posko Terhubung'}
+                    {lang === 'en' ? '3 Active Sector Nodes' : '3 Simpul Posko Aktif'}
                   </span>
                 </div>
                 <h1 className="font-display mt-0.5 text-xl font-extrabold tracking-tight text-[#0F172A]">
