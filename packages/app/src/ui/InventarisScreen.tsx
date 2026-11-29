@@ -765,6 +765,38 @@ export function InventarisScreen({
             </div>
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-700">
+                {lang === 'en' ? 'Preset Crate Code' : 'Pilih Preset Kode Koli'}
+              </label>
+              <select
+                value={
+                  manualCode === 'SMB-25' || manualCode === 'AIR-30' || manualCode === 'MED-10'
+                    ? manualCode
+                    : ''
+                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (!val) return;
+                  setManualCode(val);
+                  if (val.startsWith('SMB')) setSelectedItemId('sembako');
+                  else if (val.startsWith('AIR')) setSelectedItemId('air-19l');
+                  else if (val.startsWith('MED')) setSelectedItemId('trauma-kit');
+                }}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0F172A]"
+              >
+                <option value="SMB-25">
+                  SMB-25 — {lang === 'en' ? 'Food Aid (+25 Koli)' : 'Paket Sembako (+25 Koli)'}
+                </option>
+                <option value="AIR-30">
+                  AIR-30 — {lang === 'en' ? 'Clean Water 19L (+30 Unit)' : 'Air Bersih 19L (+30 Unit)'}
+                </option>
+                <option value="MED-10">
+                  MED-10 — {lang === 'en' ? 'Trauma Kit B (+10 Set)' : 'Obat Trauma Kit B (+10 Set)'}
+                </option>
+                <option value="">
+                  {lang === 'en' ? 'Custom code...' : 'Kode kustom...'}
+                </option>
+              </select>
+              <label className="block text-xs font-semibold text-slate-700">
                 {lang === 'en'
                   ? 'Crate Code (number sets qty)'
                   : 'Kode Koli (angka menentukan jumlah)'}
