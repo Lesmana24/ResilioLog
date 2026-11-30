@@ -36,12 +36,14 @@ export function computePostItems(
   }
 
   const baselines = POST_BASELINES[postId];
-  const spacedTag = postId.replace('-', ' ');
+  const compactTag = postId.replace(/[\s-]+/g, '');
   const deltas: Record<string, number> = {};
 
   for (const { el } of distributionEntries) {
-    const hay = `${el.counterparty ?? ''} ${el.reason ?? ''} ${el.note ?? ''}`.toUpperCase();
-    if (!hay.includes(postId) && !hay.includes(spacedTag)) continue;
+    const hay = `${el.counterparty ?? ''} ${el.reason ?? ''} ${el.note ?? ''}`
+      .toUpperCase()
+      .replace(/[\s-]+/g, '');
+    if (!hay.includes(compactTag)) continue;
     const sign = el.kind === 'receive' ? 1 : -1;
     deltas[el.itemId] = (deltas[el.itemId] ?? 0) + sign * el.qty;
   }
