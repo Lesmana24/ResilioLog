@@ -5,7 +5,8 @@
 **Offline-first Progressive Web App (PWA) for disaster-relief logistics.**  
 Field posts and volunteers record stock receipts, distributions, quota allocations, and audited emergency overrides completely offline in IndexedDB—then converge conflict-free across devices without any central server using state-based CvRDTs (**PN-Counter**, **OR-Set**) and a **Bounded Counter** to prevent quota overselling.
 
-> **STACK 2026 (GDGoC ITB)** · Semifinal · Team **LET MI TING**
+> **STACK 2026 (GDGoC ITB)** · Semifinal · Team **LET MI TING**  
+> **Live Demo:** https://resiliolog.netlify.app/
 
 ---
 
@@ -126,23 +127,24 @@ Any corrupted frame, version mismatch, or invalid schema throws a typed `SyncErr
 
 ---
 
-## 6. PWA Screens (`@resiliolog/app`)
+## 6. PWA Screens & Roles (`@resiliolog/app`)
 
-1. **Field Inventory (`Inventaris`):**
-   - `Scan Crate` (1-click simulated crate barcode modal for demo reliability) & `Input Code` manual entry.
-   - `+ Receive` / `- Issue` toggle (quota bar and `Emergency Quota Override` appear exclusively in `- Issue` mode).
-   - Quantity stepper + `+5` / `+10` / `+20` presets, live `Remaining Quota` bar with `+ Request Quota` CTA at `<= 15%`, and filterable `Pending Local Logs` (`All` / `Receive` / `Issue` / `Override` + `Void`).
-2. **P2P Sync:**
-   - Live `Ready to Sync (Offline)` status card with Emerald (`#059669`) indicator, nearby peer tab counter, and verified stock tiles.
-   - `Nearby P2P Sync` broadcasting compressed, Zod-validated envelopes over `BroadcastChannel('resiliolog-mesh')`.
-   - `Courier Transfer (QR)` rendering chunked `<QRCodeSVG />` frames (`Prev` / `Next` / `Copy Frame`), `RL1` frame importer with `k of n` progress, and 1-click **Simulate Courier Arrival at Command Center**.
-3. **Command Center (Desktop View):**
-   - Interactive sidebar (`Map & Stock`, `Post Quota Allocation`, `CvRDT Convergence Log`, `Courier Fleet`).
-   - Topographic SVG sector map with clickable post pins (`Posko A-04`, `Posko C-02`, and green `Posko B-07 185% Surplus`) opening inline stock & Bounded Counter detail cards.
-   - Live search filtering across the audit table, urgent actions, convergence log, and quota cards; working `Export Log` JSON download, `Approve Reroute (+100 Quota)` (`transferRights` + `resolveTopUp`), and `Ratify Override Quota`.
-4. **Bilingual & Persistent Storage Controls:**
-   - Default **`EN`** UI with instant `ID | EN` toggle across all screens (24-hour `WIB` timestamps in `ID` mode).
-   - Clickable storage persistence badge in the top demo bar + `"Enable Persistent Storage"` button in the storage warning banner.
+1. **Field Access Sign In:**
+   - Offline local authentication with Officer/Post ID & PIN, plus 1-click **Prototype Quick Access** for Field Volunteers (`Posko A-04`, `Posko B-07`, `Posko C-02`), Logistics Courier (`KURIR-04`), and Command Center (`CMD-ALFA7`).
+2. **Field Volunteer (`Inventory`, `P2P Sync`, `History`):**
+   - **Inventory:** `Scan Crate` & `Input Code` (with preset crate codes), `+ Receive` / `- Issue` toggle, quantity stepper (`+5` / `+10` / `+20`), live `Remaining Quota` bar (`<= 15%` triggers top-up request), and mandatory-reason **Emergency Quota Override**.
+   - **P2P Sync:** `Scan Peer QR (Camera)`, `Nearby P2P Sync` (`BroadcastChannel('resiliolog-mesh')`), and `Courier Transfer (QR)` rendering chunked `RL1` QR frames with CRC-32 verification.
+   - **Distribution Log (History):** Filterable (`All` / `Receive` / `Issue` / `Override`) local audit trail with `Void` support.
+3. **Logistics Courier (`QR Relay`, `Manifest`):**
+   - **Offline QR Relay:** Acts as a physical data mule carrying CRDT deltas between disconnected posts—supports `Scan QR from Post`, `Show Relay QR`, and `Active Delivery Tasks` (`Confirm Arrival & Handover QR`).
+   - **Courier Manifest:** Lists synced posts/peers and the carried logistics audit trail.
+4. **Command Center (Desktop):**
+   - **Map & Stock:** Interactive SVG sector map with clickable post pins (`Posko A-04`, `Posko C-02`, `Posko B-07`), `Urgent Actions` aligned with live critical post status, `Approve Reroute (+100 Quota)`, `Ratify Override Quota`, and `Sectoral Quota Deviation Audit`.
+   - **Post Quota Allocation:** Live Bounded Counter `Rights` vs `Granted` per commodity.
+   - **CvRDT Convergence Log:** Full OR-Set audit log ordered by Lamport timestamp with `Export Log` (JSON).
+   - **Courier Fleet:** `Assign Courier Aid Delivery` (generates `DSP-xxxx` dispatch QR), `Scan Courier QR`, `Import Courier QR (RL1)` paste, `Broadcast Mesh Sync`, and `Recorded Peer Cursors`.
+5. **Bilingual & Online Relay:**
+   - Instant `ID | EN` toggle across all screens, `navigator.storage.persist()` elevation, and optional **Online CRDT Relay (`ntfy.sh`)** with immediate + periodic fallback polling when internet is available.
 
 ---
 
@@ -231,14 +233,13 @@ Observed outputs on branch `dev` (`pnpm typecheck && pnpm test && pnpm --filter 
 
 - [docs/PRD.md](docs/PRD.md) — product scope, user stories, acceptance criteria
 - [docs/TECH-STACK.md](docs/TECH-STACK.md) — stack rationale, platform constraints, dependency budget
-- [docs/STRUCTURE.md](docs/STRUCTURE.md) — repository layout and dependency direction
 - [docs/SETUP.md](docs/SETUP.md) — environment setup, phone/HTTPS testing, troubleshooting
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — layers, Dexie persistence, wire protocol, QR chunking
 - [docs/SPEC-CRDT.md](docs/SPEC-CRDT.md) — formal CRDT definitions and merge semantics
 - [docs/API.md](docs/API.md) — public API contract for `@resiliolog/crdt-core` and `@resiliolog/sync`
 - [docs/schema/schema.json](docs/schema/schema.json) — locked wire/state contract (JSON Schema 2020-12)
-- [docs/UI-CONTRACT.md](docs/UI-CONTRACT.md) — screens, engine calls, error-to-message mapping
 - [docs/TEST-PLAN.md](docs/TEST-PLAN.md) — property-based laws, invariants, and test gates
+- [docs/TESTING-FLOW.md](docs/TESTING-FLOW.md) — end-to-end manual and offline QR testing flow
 - [docs/EMERGENCY-OVERRIDE.md](docs/EMERGENCY-OVERRIDE.md) — medical override and audit rules
 - [docs/OFFLINE-CHECK.md](docs/OFFLINE-CHECK.md) — offline PWA verification checklist
 - [docs/CLAIMS.md](docs/CLAIMS.md) — evidence-backed claims and citations
