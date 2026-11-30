@@ -9,13 +9,49 @@ function getRelayBaseUrl(): string {
           'VITE_SYNC_RELAY_URL'
         ]
       : undefined;
-  return configured && configured.trim().length > 0 ? configured.trim().replace(/\/+$/, '') : DEFAULT_RELAY_BASE;
+  return configured && configured.trim().length > 0
+    ? configured.trim().replace(/\/+$/, '')
+    : DEFAULT_RELAY_BASE;
 }
 
 export interface OnlineRelayMessage {
   fromNodeId: NodeId;
   fromNodeParam: string;
   blob: string;
+}
+
+function parseRelayLine(
+  rawLine: string,
+  myNodeId: NodeId,
+  seenBlobs: Set<string>,
+  onEnvelope: (msg: OnlineRelayMessage) => void,
+) {
+  try {
+    const wrapper = JSON.parse(rawLine) as { event?: string; message?: string };
+    if (wrapper.event && wrapper.event !== 'message') return;
+    const payloadStr = typeof wrapper.message === 'string' ? wrapper.message : rawLine;
+    const parsed = JSON.parse(payloadStr) as Partial<OnlineRelayMessage>;
+    if (
+      typeof parsed.fromNodeId === 'string' &&
+      parsed.fromNodeId !== myNodeId &&
+      typeof parsed.fromNodeParam === 'string' &&
+      typeof parsed.blob === 'string' &&
+      parsed.blob.length > 0 &&
+      !seenBlobs.has(parsed.blob)
+    ) {
+      if (seenBlobs.size > 50) {
+        seenBlobs.clear();
+      }
+      seenBlobs.add(parsed.blob);
+      onEnvelope({
+        fromNodeId: parsed.fromNodeId,
+        fromNodeParam: parsed.fromNodeParam,
+        blob: parsed.blob,
+      });
+    }
+  } catch {
+    // Ignore non-JSON or malformed relay messages
+  }
 }
 
 export async function publishOnlineEnvelope(
@@ -53,47 +89,59 @@ export function subscribeOnlineEnvelopes(
 ): () => void {
   if (
     typeof window === 'undefined' ||
-    typeof EventSource === 'undefined' ||
     (typeof navigator !== 'undefined' && !navigator.onLine)
   ) {
     return () => {};
   }
 
-  const sseUrl = `${getRelayBaseUrl()}/sse?since=10m`;
+  const baseUrl = getRelayBaseUrl();
+  const seenBlobs = new Set<string>();
+  let closed = false;
   let source: EventSource | null = null;
-  try {
-    source = new EventSource(sseUrl);
-    source.onmessage = (event: MessageEvent<string>) => {
-      try {
-        const wrapper = JSON.parse(event.data) as { event?: string; message?: string };
-        if (wrapper.event && wrapper.event !== 'message') return;
-        const payloadStr = typeof wrapper.message === 'string' ? wrapper.message : event.data;
-        const parsed = JSON.parse(payloadStr) as Partial<OnlineRelayMessage>;
-        if (
-          typeof parsed.fromNodeId === 'string' &&
-          parsed.fromNodeId !== myNodeId &&
-          typeof parsed.fromNodeParam === 'string' &&
-          typeof parsed.blob === 'string' &&
-          parsed.blob.length > 0
-        ) {
-          onEnvelope({
-            fromNodeId: parsed.fromNodeId,
-            fromNodeParam: parsed.fromNodeParam,
-            blob: parsed.blob,
-          });
+
+  if (typeof EventSource !== 'undefined') {
+    try {
+      source = new EventSource(`${baseUrl}/sse?since=10m`);
+      source.onmessage = (event: MessageEvent<string>) => {
+        if (!closed) {
+          parseRelayLine(event.data, myNodeId, seenBlobs, onEnvelope);
         }
-      } catch {
-        // Ignore non-JSON or malformed relay messages
-      }
-    };
-    source.onerror = () => {
-      // EventSource automatically reconnects; stay silent when offline
-    };
-  } catch {
-    return () => {};
+      };
+      source.onerror = () => {
+        // EventSource automatically reconnects; fallback poll also covers blocked SSE
+      };
+    } catch {
+      // Ignore EventSource init errors
+    }
   }
 
+  async function pollOnce() {
+    if (closed || (typeof navigator !== 'undefined' && !navigator.onLine)) return;
+    if (typeof fetch !== 'function') return;
+    try {
+      const res = await fetch(`${baseUrl}/json?poll=1&since=10m`);
+      if (!res.ok) return;
+      const text = await res.text();
+      for (const line of text.split('\n')) {
+        const trimmed = line.trim();
+        if (trimmed) {
+          parseRelayLine(trimmed, myNodeId, seenBlobs, onEnvelope);
+        }
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  }
+
+  // Immediate pull on subscribe + periodic fallback every 8s
+  void pollOnce();
+  const pollTimer = window.setInterval(() => {
+    void pollOnce();
+  }, 8000);
+
   return () => {
+    closed = true;
+    window.clearInterval(pollTimer);
     source?.close();
   };
 }
