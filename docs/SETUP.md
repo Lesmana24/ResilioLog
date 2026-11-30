@@ -5,15 +5,14 @@
 - Two real phones (ideally the demo devices) with Chrome/Safari and a camera.
 - Windows: use PowerShell or WSL; run `corepack enable` in an elevated shell if needed; keep LF line endings (`.editorconfig`).
 
-## 2. First 15 minutes
+## 2. Quick Start
 ```bash
-unzip resiliolog-setup.zip && cd resiliolog-setup
-git init && git add . && git commit -m "chore: initial setup docs and scaffold"
-./scripts/bootstrap.sh            # installs deps, runs typecheck + test
-git add pnpm-lock.yaml && git commit -m "chore: lockfile"
+git clone https://github.com/Lesmana24/ResilioLog.git && cd ResilioLog
+pnpm install
+pnpm typecheck && pnpm test
+pnpm --filter @resiliolog/app dev
 ```
-Expected: typecheck passes; tests report only `todo` entries (no failures). Then record installed versions in `docs/TECH-STACK.md` §9.
-(If the script cannot run, do the commands inside it manually, one by one.)
+Expected: `typecheck` and `test` pass with zero failures, and the Vite dev server starts locally.
 
 ## 3. Daily commands
 ```bash
@@ -35,8 +34,7 @@ Offline test procedure (repeat on both phones):
 2. Open once, create an item (confirms storage works).
 3. Turn on airplane mode; close and reopen the app → must load and show data.
 4. Perform operations offline; verify they persist after killing the app.
-5. Exchange state via QR; verify identical totals on both phones.
-6. (P1) Put both phones on one hotspot; test WebRTC; if it fails, record the hotspot/OS and fall back to QR.
+5. Exchange state via **RL1 QR** (camera or paste), **BroadcastChannel Mesh** (multi-tab), or **Online Relay** (`ntfy.sh` when online); verify identical totals on both devices.
 Record results (device, OS, browser, pass/fail) in a table — they back CLAIMS CL-06/CL-07.
 
 ## 6. Working with the agent

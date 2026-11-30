@@ -16,7 +16,7 @@ Selection principles: **one language (TypeScript) in every layer**, **no mandato
 | Compression | deflate | `fflate` | Small, fast, pure JS | native `CompressionStream` (support varies) |
 | QR generate | `qrcode` | `qrcode` | Light, browser-ready | `qrcode-generator` |
 | QR scan | `qr-scanner` (or `jsQR`) | `qr-scanner` | Camera scanning, worker-based | `jsQR` + own camera loop |
-| Local P2P | WebRTC DataChannel, manual signaling | browser API | No server; LAN/hotspot only | QR-only path |
+| Local & Relay Sync | `BroadcastChannel('resiliolog-mesh')` + `ntfy.sh` SSE/REST | browser APIs | Multi-tab instant mesh + optional online CRDT relay | RL1 QR-only path |
 | Tests | Vitest + fast-check | `vitest`, `fast-check` | Property-based tests prove merge laws | — |
 | Formatting | Prettier + EditorConfig | `prettier` | Consistent diffs for agent-written code | — |
 | CI | GitHub Actions | `.github/workflows/ci.yml` | typecheck + test on push | local-only |

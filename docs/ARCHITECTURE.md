@@ -13,20 +13,21 @@ flowchart LR
     Cb --> DBb[(Dexie / IndexedDB)]
     Cb <--> Sb[sync: delta+envelope]
   end
-  Sa <-- "QR chunks (camera)" --> Sb
-  Sa <-- "WebRTC DataChannel (LAN hotspot)" --> Sb
+  Sa <-- "RL1 QR Chunks (camera / paste)" --> Sb
+  Sa <-- "BroadcastChannel Mesh (local tabs)" --> Sb
+  Sa <-- "Online CRDT Relay (ntfy.sh, optional)" --> Sb
 ```
-No server is required for any V1 function. Every device is a full replica.
+No central database server is required for any V1 function. Every device is a full replica.
 
 ## 2. Layers and rules
 | Layer | Package | Allowed imports | Contains |
 |---|---|---|---|
 | Engine | `crdt-core` | none | types, Lamport, PN, OR-Set, Bounded, merge, item ops |
 | Sync | `sync` | `crdt-core` | delta cut/apply, envelope, crc32, deflate+base64url, QR chunking, Zod validation |
-| App | `app` | `crdt-core`, `sync` | UI, Dexie persistence, QR scan/render, WebRTC, service worker |
+| App | `app` | `crdt-core`, `sync` | UI (Volunteer, Courier, Command Center), Dexie persistence, QR scan/render, BroadcastChannel mesh, Online Relay, service worker |
 
 Data flow for a user action: UI → `crdt-core` op (pure, returns new Replica) → persist Replica (one Dexie transaction) → re-render from state.
-Data flow for sync: `makeDelta(replica, peerCursor)` → envelope → encode → QR/WebRTC → decode → validate (Zod + crc32) → `mergeIntoReplica` → persist → advance cursor.
+Data flow for sync: `makeDelta(replica, peerCursor)` → envelope → encode → QR / BroadcastChannel / Online Relay → decode → validate (Zod + crc32) → `mergeIntoReplica` → persist → advance cursor.
 
 ## 3. Replica identity and clock
 - `nodeId`: 8 random chars `[a-z0-9]`, generated on first launch (app layer may use `crypto.getRandomValues`; core never does). Persisted; never regenerated. Clearing site data = new identity (acceptable; old identity's data survives on peers).
