@@ -151,9 +151,11 @@ function ResilioShell() {
           cursors={cursors}
           ratifiedOverrides={ratifiedOverrides}
           courierDispatches={courierDispatches}
+          qrProgress={qrProgress}
           onApproveReroute={doApproveReroute}
           onRatifyOverride={doRatifyOverride}
           onCreateCourierDispatch={createCourierDispatch}
+          onImportQrFrame={importQrFrame}
           onExportLog={exportLogJson}
           onSyncNow={broadcastDelta}
         />

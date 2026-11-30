@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Camera,
   Check,
   Copy,
   Download,
@@ -18,8 +19,9 @@ import {
   X,
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { DistributionEntry, ItemId, Tag, TopUpRequest } from '@resiliolog/crdt-core';
-import type { AppLanguage } from '../engine/errorMessages';
+import type { DistributionEntry, ItemId, Result, Tag, TopUpRequest } from '@resiliolog/crdt-core';
+import type { ChunkProgress } from '@resiliolog/sync';
+import type { AnyEngineErrorCode, AppLanguage } from '../engine/errorMessages';
 import { COPY } from '../i18n/translations';
 import { computePostItems } from '../state/postView';
 import type { ItemViewModel } from '../state/useReplica';
@@ -29,6 +31,7 @@ import {
   type DispatchLineItem,
   type PeerCursorRow,
 } from '../storage/db';
+import { QrScannerModal } from './QrScannerModal';
 
 type CommandSection = 'map' | 'quota' | 'convergence' | 'fleet';
 type MapPostId = 'posko-a04' | 'posko-c02' | 'posko-b07';
@@ -44,12 +47,14 @@ interface CommandCenterScreenProps {
   cursors: PeerCursorRow[];
   ratifiedOverrides: string[];
   courierDispatches: CourierDispatch[];
+  qrProgress: ChunkProgress | null;
   onApproveReroute: (itemId: ItemId, qty: number, topUpTag?: Tag) => Promise<unknown>;
   onRatifyOverride: (overrideId: string) => Promise<void>;
   onCreateCourierDispatch: (input: {
     courierId: string;
     stops: Array<{ toPost: string; items: DispatchLineItem[]; note?: string }>;
   }) => Promise<{ dispatch: CourierDispatch; qrText: string }>;
+  onImportQrFrame: (frameText: string) => Promise<Result<ChunkProgress, AnyEngineErrorCode>>;
   onExportLog: () => void;
   onSyncNow: () => Promise<void>;
 }
@@ -93,9 +98,11 @@ export function CommandCenterScreen({
   cursors,
   ratifiedOverrides,
   courierDispatches,
+  qrProgress,
   onApproveReroute,
   onRatifyOverride,
   onCreateCourierDispatch,
+  onImportQrFrame,
   onExportLog,
   onSyncNow,
 }: CommandCenterScreenProps) {
@@ -118,6 +125,8 @@ export function CommandCenterScreen({
     qrText: string;
   } | null>(null);
   const [copiedDispatchQr, setCopiedDispatchQr] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [courierFrameInput, setCourierFrameInput] = useState('');
 
   const sembako = useMemo(
     () => items.find((i) => i.id === 'sembako') ?? items[0],
@@ -1796,14 +1805,51 @@ export function CommandCenterScreen({
                         : 'Kurir data pembawa frame QR delta antar posko tanpa sinyal'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={onSyncNow}
-                    className="flex h-9 items-center gap-1.5 rounded-lg bg-[#059669] px-3 text-xs font-bold text-white"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>{lang === 'en' ? 'Broadcast Mesh Sync' : 'Kirim Sinkron Mesh'}</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setScannerOpen(true)}
+                      className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-bold text-white hover:bg-slate-800"
+                    >
+                      <Camera className="h-3.5 w-3.5" />
+                      <span>{lang === 'en' ? 'Scan Courier QR' : 'Scan QR Kurir'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onSyncNow}
+                      className="flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-[#059669] px-3 text-xs font-bold text-white"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>{lang === 'en' ? 'Broadcast Mesh Sync' : 'Kirim Sinkron Mesh'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Manual Courier RL1 Frame Import Fallback */}
+                <div className="flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:flex-row sm:items-center">
+                  <span className="shrink-0 text-xs font-bold text-[#0F172A]">
+                    {lang === 'en' ? 'Import Courier QR (RL1):' : 'Impor QR Kurir (RL1):'}
+                  </span>
+                  <div className="flex flex-1 gap-2">
+                    <input
+                      type="text"
+                      value={courierFrameInput}
+                      onChange={(e) => setCourierFrameInput(e.target.value)}
+                      placeholder="RL1|msgId|0/1|..."
+                      className="h-9 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 font-mono text-xs outline-none focus:border-[#0F172A]"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!courierFrameInput.trim()) return;
+                        await onImportQrFrame(courierFrameInput);
+                        setCourierFrameInput('');
+                      }}
+                      className="cursor-pointer rounded-lg bg-[#0F172A] px-3.5 text-xs font-bold text-white hover:bg-slate-800"
+                    >
+                      {lang === 'en' ? 'Import' : 'Impor'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -1876,6 +1922,15 @@ export function CommandCenterScreen({
           )}
         </div>
       </div>
+
+      {/* Live Camera QR Scanner Modal for Courier Handover */}
+      <QrScannerModal
+        open={scannerOpen}
+        lang={lang}
+        qrProgress={qrProgress}
+        onScanFrame={onImportQrFrame}
+        onClose={() => setScannerOpen(false)}
+      />
     </div>
   );
 }
