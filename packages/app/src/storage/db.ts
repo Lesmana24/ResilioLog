@@ -137,10 +137,11 @@ function buildInitialSeedState(nodeId: NodeId): Replica {
     },
     quota: {
       R: {
-        [nodeId]: { [nodeId]: 100 },
+        poskoa04: { poskoa04: 100 },
         poskob07: { poskob07: 200 },
+        poskoc02: { poskoc02: 80 },
       },
-      U: { [nodeId]: 85 },
+      U: { poskoa04: 85, poskoc02: 70 },
       O: {},
     },
     touchedAt: { c: 4, n: GENESIS_NODE_ID },
@@ -159,8 +160,12 @@ function buildInitialSeedState(nodeId: NodeId): Replica {
       n: { [GENESIS_NODE_ID]: 80 },
     },
     quota: {
-      R: { [nodeId]: { [nodeId]: 500 } },
-      U: { [nodeId]: 80 },
+      R: {
+        poskoa04: { poskoa04: 500 },
+        poskob07: { poskob07: 400 },
+        poskoc02: { poskoc02: 150 },
+      },
+      U: { poskoa04: 80, poskoc02: 125 },
       O: {},
     },
     touchedAt: { c: 5, n: GENESIS_NODE_ID },
@@ -179,8 +184,12 @@ function buildInitialSeedState(nodeId: NodeId): Replica {
       n: { [GENESIS_NODE_ID]: 12 },
     },
     quota: {
-      R: { [nodeId]: { [nodeId]: 50 } },
-      U: { [nodeId]: 12 },
+      R: {
+        poskoa04: { poskoa04: 50 },
+        poskob07: { poskob07: 60 },
+        poskoc02: { poskoc02: 30 },
+      },
+      U: { poskoa04: 12, poskoc02: 26 },
       O: {},
     },
     touchedAt: { c: 6, n: GENESIS_NODE_ID },
@@ -217,10 +226,10 @@ function buildInitialSeedState(nodeId: NodeId): Replica {
   };
 
   const queueAdds: Record<string, TopUpRequest> = {
-    [`${nodeId}:7`]: {
+    'poskoa04:7': {
       itemId: 'sembako',
-      requester: nodeId,
-      ts: { c: 7, n: nodeId },
+      requester: 'poskoa04',
+      ts: { c: 7, n: 'poskoa04' },
     },
   };
 

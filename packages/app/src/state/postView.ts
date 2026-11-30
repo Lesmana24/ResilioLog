@@ -1,7 +1,14 @@
-import type { DistributionEntry, ItemId, Tag } from '@resiliolog/crdt-core';
+import type { DistributionEntry, ItemId, ItemState, NodeId, Tag } from '@resiliolog/crdt-core';
+import { bcGranted, bcLocalRights, bcRemainingRatio } from '../engine/resilioEngine';
 import type { ItemViewModel } from './useReplica';
 
 export type KnownPostId = 'POSKO-A04' | 'POSKO-B07' | 'POSKO-C02';
+
+export function postIdToNodeId(postId: KnownPostId): NodeId {
+  if (postId === 'POSKO-B07') return 'poskob07';
+  if (postId === 'POSKO-C02') return 'poskoc02';
+  return 'poskoa04';
+}
 
 export function normalizePostId(officerId: string): KnownPostId {
   const upper = officerId.toUpperCase();
@@ -30,12 +37,9 @@ export function computePostItems(
   postId: KnownPostId,
   baseItems: ItemViewModel[],
   distributionEntries: ReadonlyArray<{ tag: Tag; el: DistributionEntry }>,
+  crdtItems?: Record<ItemId, ItemState>,
 ): ItemViewModel[] {
-  if (postId === 'POSKO-A04') {
-    return baseItems;
-  }
-
-  const baselines = POST_BASELINES[postId];
+  const postNodeId = postIdToNodeId(postId);
   const compactTag = postId.replace(/[\s-]+/g, '');
   const deltas: Record<string, number> = {};
 
@@ -49,7 +53,31 @@ export function computePostItems(
   }
 
   return baseItems.map((item) => {
-    const base = baselines[item.id] ?? {
+    const crdtItem = crdtItems?.[item.id];
+    if (crdtItem) {
+      const granted = bcGranted(crdtItem.quota, postNodeId);
+      const localRights = bcLocalRights(crdtItem.quota, postNodeId);
+      const remainingRatio = bcRemainingRatio(crdtItem.quota, postNodeId);
+      const baseStock =
+        postId === 'POSKO-A04'
+          ? item.stock
+          : (POST_BASELINES[postId]?.[item.id]?.stock ?? item.stock);
+      const stock =
+        postId === 'POSKO-A04' ? item.stock : Math.max(0, baseStock + (deltas[item.id] ?? 0));
+      return {
+        ...item,
+        stock,
+        granted,
+        localRights,
+        remainingRatio,
+      };
+    }
+
+    if (postId === 'POSKO-A04') {
+      return item;
+    }
+
+    const base = POST_BASELINES[postId][item.id] ?? {
       stock: item.stock,
       granted: item.granted,
       localRights: item.localRights,

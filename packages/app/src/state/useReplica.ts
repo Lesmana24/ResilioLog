@@ -101,7 +101,7 @@ function formatNowIso(): string {
   return new Date().toISOString();
 }
 
-export function useReplica(lang: AppLanguage) {
+export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
   const [dbReady, setDbReady] = useState(false);
   const [persistenceGranted, setPersistenceGranted] = useState<boolean | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
@@ -420,53 +420,59 @@ export function useReplica(lang: AppLanguage) {
     async (itemId: ItemId, qty: number, counterparty?: string, note?: string) => {
       const current = replicaRef.current;
       if (!current) return err('UNKNOWN_ITEM');
-      const res = receiveGoods(current, itemId, qty, {
+      const target = actingNodeId ? { ...current, nodeId: actingNodeId } : current;
+      const res = receiveGoods(target, itemId, qty, {
         wallTime: formatNowIso(),
         counterparty: counterparty || (langRef.current === 'en' ? 'Field Volunteer' : 'Petugas Lapangan'),
         ...(note ? { note } : {}),
       });
+      const normalized = res.ok ? ok({ ...res.value, nodeId: current.nodeId }) : res;
       return commitOperation(
-        res,
+        normalized,
         langRef.current === 'en' ? 'Saved Offline' : 'Tersimpan di Memori Lokal',
         langRef.current === 'en'
           ? `+${qty} units persisted atomically to IndexedDB.`
           : `+${qty} unit disimpan atomik ke IndexedDB.`,
       );
     },
-    [commitOperation],
+    [actingNodeId, commitOperation],
   );
 
   const doIssue = useCallback(
     async (itemId: ItemId, qty: number, counterparty?: string, note?: string) => {
       const current = replicaRef.current;
       if (!current) return err('UNKNOWN_ITEM');
-      const res = issue(current, itemId, qty, {
+      const target = actingNodeId ? { ...current, nodeId: actingNodeId } : current;
+      const res = issue(target, itemId, qty, {
         wallTime: formatNowIso(),
         counterparty: counterparty || (langRef.current === 'en' ? 'Distribution Team' : 'Tim Penyalur'),
         ...(note ? { note } : {}),
       });
+      const normalized = res.ok ? ok({ ...res.value, nodeId: current.nodeId }) : res;
       return commitOperation(
-        res,
+        normalized,
         langRef.current === 'en' ? 'Distribution Recorded' : 'Penyaluran Tercatat',
         langRef.current === 'en'
           ? `-${qty} units deducted from local quota & persisted.`
           : `-${qty} unit dipotong dari kuota lokal & disimpan.`,
       );
     },
-    [commitOperation],
+    [actingNodeId, commitOperation],
   );
 
   const doEmergencyIssue = useCallback(
     async (itemId: ItemId, qty: number, reason: string) => {
       const current = replicaRef.current;
       if (!current) return err('UNKNOWN_ITEM');
-      const res = emergencyIssue(current, itemId, qty, {
+      const target = actingNodeId ? { ...current, nodeId: actingNodeId } : current;
+      const res = emergencyIssue(target, itemId, qty, {
         reason,
         wallTime: formatNowIso(),
         counterparty: ACTIVE_NODE_PARAM,
       });
+      const normalized = res.ok ? ok({ ...res.value, nodeId: current.nodeId }) : res;
       return commitOperation(
-        res,
+        normalized,
         langRef.current === 'en' ? 'Emergency Override Logged' : 'Bypass Darurat Dicatat',
         langRef.current === 'en'
           ? `-${qty} units issued under audit flag.`
@@ -474,23 +480,25 @@ export function useReplica(lang: AppLanguage) {
         'warning',
       );
     },
-    [commitOperation],
+    [actingNodeId, commitOperation],
   );
 
   const doRequestTopUp = useCallback(
     async (itemId: ItemId) => {
       const current = replicaRef.current;
       if (!current) return err('UNKNOWN_ITEM');
-      const res = requestTopUpManual(current, itemId);
+      const target = actingNodeId ? { ...current, nodeId: actingNodeId } : current;
+      const res = requestTopUpManual(target, itemId);
+      const normalized = res.ok ? ok({ ...res.value, nodeId: current.nodeId }) : res;
       return commitOperation(
-        res,
+        normalized,
         langRef.current === 'en' ? 'Top-Up Requested' : 'Permintaan Kuota Dikirim',
         langRef.current === 'en'
           ? 'Added to OR-Set top-up queue for Command Center.'
           : 'Ditambahkan ke antrean top-up OR-Set untuk Command Center.',
       );
     },
-    [commitOperation],
+    [actingNodeId, commitOperation],
   );
 
   const doApproveReroute = useCallback(
@@ -498,8 +506,8 @@ export function useReplica(lang: AppLanguage) {
       const current = replicaRef.current;
       if (!current) return err('UNKNOWN_ITEM');
 
-      // Transfer quota from surplus Posko B-07 (nodeId 'poskob07') to active node
-      const transferred = transferRightsFromDonor(current, itemId, 'poskob07', current.nodeId, qty);
+      // Transfer quota from surplus Posko B-07 ('poskob07') to Posko A-04 ('poskoa04')
+      const transferred = transferRightsFromDonor(current, itemId, 'poskob07', 'poskoa04', qty);
       if (!transferred.ok) {
         return commitOperation(transferred, '', '');
       }

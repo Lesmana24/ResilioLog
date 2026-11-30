@@ -42,6 +42,7 @@ interface CommandCenterScreenProps {
   officerId: string;
   onLogout: () => void;
   items: ItemViewModel[];
+  crdtItems?: Record<ItemId, import('@resiliolog/crdt-core').ItemState>;
   distributionEntries: ReadonlyArray<{ tag: Tag; el: DistributionEntry }>;
   topUpRequests: ReadonlyArray<{ tag: Tag; el: TopUpRequest }>;
   cursors: PeerCursorRow[];
@@ -93,6 +94,7 @@ export function CommandCenterScreen({
   officerId,
   onLogout,
   items,
+  crdtItems,
   distributionEntries,
   topUpRequests,
   cursors,
@@ -128,17 +130,21 @@ export function CommandCenterScreen({
   const [scannerOpen, setScannerOpen] = useState(false);
   const [courierFrameInput, setCourierFrameInput] = useState('');
 
-  const sembako = useMemo(
-    () => items.find((i) => i.id === 'sembako') ?? items[0],
-    [items],
+  const a04Items = useMemo(
+    () => computePostItems('POSKO-A04', items, distributionEntries, crdtItems),
+    [items, distributionEntries, crdtItems],
   );
-  const airItem = useMemo(() => items.find((i) => i.id === 'air-19l'), [items]);
-  const traumaItem = useMemo(() => items.find((i) => i.id === 'trauma-kit'), [items]);
+  const sembako = useMemo(
+    () => a04Items.find((i) => i.id === 'sembako') ?? a04Items[0],
+    [a04Items],
+  );
+  const airItem = useMemo(() => a04Items.find((i) => i.id === 'air-19l'), [a04Items]);
+  const traumaItem = useMemo(() => a04Items.find((i) => i.id === 'trauma-kit'), [a04Items]);
 
   const poskoA04MinItem = useMemo(() => {
-    if (items.length === 0) return sembako;
-    return items.reduce((min, cur) => (cur.remainingRatio < min.remainingRatio ? cur : min), items[0]!);
-  }, [items, sembako]);
+    if (a04Items.length === 0) return sembako;
+    return a04Items.reduce((min, cur) => (cur.remainingRatio < min.remainingRatio ? cur : min), a04Items[0]!);
+  }, [a04Items, sembako]);
 
   const poskoA04Pct = poskoA04MinItem ? poskoA04MinItem.remainingRatio * 100 : 15;
   const poskoA04Critical = poskoA04Pct <= 15;
@@ -159,12 +165,12 @@ export function CommandCenterScreen({
   );
 
   const c02Items = useMemo(
-    () => computePostItems('POSKO-C02', items, distributionEntries),
-    [items, distributionEntries],
+    () => computePostItems('POSKO-C02', items, distributionEntries, crdtItems),
+    [items, distributionEntries, crdtItems],
   );
   const b07Items = useMemo(
-    () => computePostItems('POSKO-B07', items, distributionEntries),
-    [items, distributionEntries],
+    () => computePostItems('POSKO-B07', items, distributionEntries, crdtItems),
+    [items, distributionEntries, crdtItems],
   );
 
   const c02SembakoItem = useMemo(() => {

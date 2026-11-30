@@ -37,6 +37,7 @@ interface InventarisScreenProps {
   officerId: string;
   onLogout: () => void;
   items: ItemViewModel[];
+  crdtItems?: Record<ItemId, import('@resiliolog/crdt-core').ItemState>;
   distributionEntries: ReadonlyArray<{ tag: Tag; el: DistributionEntry }>;
   unsyncedCount: number;
   onReceive: (itemId: ItemId, qty: number, counterparty?: string, note?: string) => Promise<{ ok: boolean }>;
@@ -106,6 +107,7 @@ export function InventarisScreen({
   officerId,
   onLogout,
   items,
+  crdtItems,
   distributionEntries,
   unsyncedCount,
   onReceive,
@@ -133,8 +135,8 @@ export function InventarisScreen({
   const [insufficientRightsPrompt, setInsufficientRightsPrompt] = useState(false);
 
   const postItems = useMemo(
-    () => computePostItems(normalizePostId(officerId), items, distributionEntries),
-    [officerId, items, distributionEntries],
+    () => computePostItems(normalizePostId(officerId), items, distributionEntries, crdtItems),
+    [officerId, items, distributionEntries, crdtItems],
   );
 
   const selectedItem = useMemo(

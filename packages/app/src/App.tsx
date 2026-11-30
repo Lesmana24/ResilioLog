@@ -3,6 +3,8 @@ import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { AppLanguage } from './engine/errorMessages';
 import { COPY } from './i18n/translations';
+import { ACTIVE_NODE_PARAM } from './storage/db';
+import { normalizePostId, postIdToNodeId } from './state/postView';
 import { useReplica } from './state/useReplica';
 import { CommandCenterScreen } from './ui/CommandCenterScreen';
 import { CourierScreen } from './ui/CourierScreen';
@@ -61,6 +63,15 @@ function ResilioShell() {
 
   const t = COPY[lang];
 
+  const sessionStorageKey = `resiliolog_session_${ACTIVE_NODE_PARAM}`;
+  const [session, setSession] = useState<AuthSession | null>(() =>
+    readStoredSession(sessionStorageKey),
+  );
+  const actingNodeId =
+    session?.role === 'volunteer'
+      ? postIdToNodeId(normalizePostId(session.officerId))
+      : undefined;
+
   const {
     dbReady,
     activeNodeParam,
@@ -92,12 +103,7 @@ function ResilioShell() {
     createCourierDispatch,
     completeCourierDispatchStop,
     exportLogJson,
-  } = useReplica(lang);
-
-  const sessionStorageKey = `resiliolog_session_${activeNodeParam}`;
-  const [session, setSession] = useState<AuthSession | null>(() =>
-    readStoredSession(sessionStorageKey),
-  );
+  } = useReplica(lang, actingNodeId);
   const [mobileTab, setMobileTab] = useState<MobileTab>(() =>
     session?.role === 'courier' ? 'sync' : 'inventaris',
   );
@@ -146,6 +152,7 @@ function ResilioShell() {
           officerId={session.officerId}
           onLogout={handleLogout}
           items={itemsList}
+          crdtItems={replica.state.items}
           distributionEntries={distributionEntries}
           topUpRequests={topUpRequests}
           cursors={cursors}
@@ -207,6 +214,7 @@ function ResilioShell() {
               officerId={session.officerId}
               onLogout={handleLogout}
               items={itemsList}
+              crdtItems={replica.state.items}
               distributionEntries={distributionEntries}
               unsyncedCount={unsyncedCount}
               onReceive={doReceive}
