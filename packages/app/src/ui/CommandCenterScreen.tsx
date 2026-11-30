@@ -1050,16 +1050,16 @@ export function CommandCenterScreen({
                       </p>
                     </div>
                     <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-[11px] font-extrabold text-[#DC2626]">
-                      {openSembakoReq || poskoA04Critical
+                      {poskoA04Critical || c02Critical
                         ? lang === 'en'
-                          ? '2 Urgent'
-                          : '2 Mendesak'
+                          ? `${criticalPostCount + 1} Urgent`
+                          : `${criticalPostCount + 1} Mendesak`
                         : '1 Audit'}
                     </span>
                   </div>
 
-                  {/* Top-Up Request Card with Approve Reroute */}
-                  {(openSembakoReq || poskoA04Critical) && matchesTopUp && (
+                  {/* Top-Up Request Card with Approve Reroute (only when Posko A-04 is actually critical) */}
+                  {poskoA04Critical && matchesTopUp && (
                     <div className="flex flex-col gap-2 rounded-xl border border-red-200 bg-slate-50 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -1109,6 +1109,43 @@ export function CommandCenterScreen({
                         <Check className="h-4 w-4" />
                         <span>
                           {t.approveReroute} ({lang === 'en' ? '+100 Quota' : '+100 Kuota'})
+                        </span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Dynamic Critical Alert for Posko C-02 when any commodity <= 15% */}
+                  {c02Critical && (
+                    <div className="flex flex-col gap-2 rounded-xl border border-red-200 bg-red-50/50 p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-[#DC2626]">
+                            {lang === 'en' ? 'Critical Quota' : 'Kuota Kritis'} ({c02Pct.toFixed(1)}
+                            %) • Posko C-02
+                          </span>
+                          <div className="mt-0.5 font-display text-sm font-bold">
+                            {c02SembakoItem?.name ?? 'Paket Sembako'} ({c02SembakoItem?.localRights ?? 10}{' '}
+                            / {c02SembakoItem?.granted ?? 80})
+                          </div>
+                        </div>
+                        <span className="rounded bg-[#DC2626] px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                          {lang === 'en' ? 'Critical' : 'Kritis'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDispatchDest('Posko C-02');
+                          if (c02SembakoItem) setDispatchItemId(c02SembakoItem.id);
+                          setActiveSection('fleet');
+                        }}
+                        className="flex h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#1E293B]"
+                      >
+                        <Truck className="h-3.5 w-3.5" />
+                        <span>
+                          {lang === 'en'
+                            ? 'Dispatch Aid to Posko C-02'
+                            : 'Kirim Bantuan ke Posko C-02'}
                         </span>
                       </button>
                     </div>
@@ -1203,7 +1240,7 @@ export function CommandCenterScreen({
                   )}
 
                   {/* Auto-rebalance shortcut */}
-                  {(openSembakoReq || poskoA04Critical) && matchesAutoRebalance && (
+                  {poskoA04Critical && matchesAutoRebalance && (
                     <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
                       <div>
                         <div className="text-[11px] font-bold uppercase text-[#059669]">
