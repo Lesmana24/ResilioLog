@@ -229,7 +229,15 @@ Observed outputs on branch `dev` (`pnpm typecheck && pnpm test && pnpm --filter 
 
 ---
 
-## 11. Documentation Index
+## 11. AI Assistance Disclosure
+
+In accordance with STACK 2026 **Technology and AI Usage** guidelines:
+- **AI Coding Assistant (Antigravity / Gemini):** Used to assist with monorepo scaffolding, TypeScript implementation, React/Tailwind UI component drafting, property-based & integration test generation, and documentation formatting.
+- **Team Responsibility:** All architecture decisions, CRDT/Bounded Counter invariants, code reviews, and verification (`pnpm typecheck`, `pnpm test`, and end-to-end offline/QR testing) were conducted and validated by the **LET MI TING** team.
+
+---
+
+## 12. Documentation Index
 
 - [docs/PRD.md](docs/PRD.md) — product scope, user stories, acceptance criteria
 - [docs/TECH-STACK.md](docs/TECH-STACK.md) — stack rationale, platform constraints, dependency budget
@@ -248,7 +256,7 @@ Observed outputs on branch `dev` (`pnpm typecheck && pnpm test && pnpm --filter 
 
 ---
 
-## 12. References
+## 13. References
 
 - Shapiro, M., Preguiça, N., Baquero, C., & Zawirski, M. (2011). *Conflict-free Replicated Data Types*. SSS 2011 / INRIA RR-7506.
 - Balegas, V., Duarte, S., Ferreira, C., Rodrigues, R., Preguiça, N., Najafzadeh, M., & Shapiro, M. (2015). *Extending Eventually Consistent Cloud Databases for Enforcing Numeric Invariants*. SRDS 2015.
