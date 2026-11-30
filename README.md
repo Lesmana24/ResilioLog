@@ -12,33 +12,26 @@ Field posts and volunteers record stock receipts, distributions, quota allocatio
 ## Screenshots
 
 ### 1. Field Access Sign In
-| Field Access Sign In |
-|---|
-| ![Login Screen](docs/screenshots/login.png) |
+<img src="docs/screenshots/login.png" alt="Login Screen" width="260" />
 
 ### 2. Field Volunteer (`Posko A-04`)
 | Inventory | P2P Sync | Distribution Log (History) |
 |---|---|---|
-| ![Volunteer Inventory](docs/screenshots/volunteer-inventory.png) | ![Volunteer P2P Sync](docs/screenshots/volunteer-p2p-sync.jpg) | ![Volunteer History](docs/screenshots/volunteer-history.png) |
+| <img src="docs/screenshots/volunteer-inventory.png" alt="Volunteer Inventory" width="240" /> | <img src="docs/screenshots/volunteer-p2p-sync.jpg" alt="Volunteer P2P Sync" width="240" /> | <img src="docs/screenshots/volunteer-history.png" alt="Volunteer History" width="240" /> |
 
 ### 3. Logistics Courier (`KURIR-04`)
 | Offline QR Relay | Courier Manifest |
 |---|---|
-| ![Courier QR Relay](docs/screenshots/courier-relay.jpg) | ![Courier Manifest](docs/screenshots/courier-manifest.png) |
+| <img src="docs/screenshots/courier-relay.jpg" alt="Courier QR Relay" width="260" /> | <img src="docs/screenshots/courier-manifest.png" alt="Courier Manifest" width="260" /> |
 
 ### 4. Command Center (Desktop)
+| Map & Stock | Post Quota Allocation |
+|---|---|
+| <img src="docs/screenshots/command-center-map.jpg" alt="Command Center Map & Stock" width="420" /> | <img src="docs/screenshots/command-center-quota.png" alt="Command Center Post Quota Allocation" width="420" /> |
 
-#### Map & Stock
-![Command Center Map & Stock](docs/screenshots/command-center-map.jpg)
-
-#### Post Quota Allocation
-![Command Center Post Quota Allocation](docs/screenshots/command-center-quota.png)
-
-#### CvRDT Convergence Log
-![Command Center CvRDT Convergence Log](docs/screenshots/command-center-logs.png)
-
-#### Courier Fleet
-![Command Center Courier Fleet](docs/screenshots/command-center-fleet.jpg)
+| CvRDT Convergence Log | Courier Fleet |
+|---|---|
+| <img src="docs/screenshots/command-center-logs.png" alt="Command Center CvRDT Convergence Log" width="420" /> | <img src="docs/screenshots/command-center-fleet.jpg" alt="Command Center Courier Fleet" width="420" /> |
 
 ---
 
