@@ -126,7 +126,12 @@ export function CommandCenterScreen({
   const airItem = useMemo(() => items.find((i) => i.id === 'air-19l'), [items]);
   const traumaItem = useMemo(() => items.find((i) => i.id === 'trauma-kit'), [items]);
 
-  const poskoA04Pct = sembako ? sembako.remainingRatio * 100 : 15;
+  const poskoA04MinItem = useMemo(() => {
+    if (items.length === 0) return sembako;
+    return items.reduce((min, cur) => (cur.remainingRatio < min.remainingRatio ? cur : min), items[0]!);
+  }, [items, sembako]);
+
+  const poskoA04Pct = poskoA04MinItem ? poskoA04MinItem.remainingRatio * 100 : 15;
   const poskoA04Critical = poskoA04Pct <= 15;
 
   const totalUnits = useMemo(
@@ -153,10 +158,10 @@ export function CommandCenterScreen({
     [items, distributionEntries],
   );
 
-  const c02SembakoItem = useMemo(
-    () => c02Items.find((i) => i.id === 'sembako') ?? c02Items[0],
-    [c02Items],
-  );
+  const c02SembakoItem = useMemo(() => {
+    if (c02Items.length === 0) return undefined;
+    return c02Items.reduce((min, cur) => (cur.remainingRatio < min.remainingRatio ? cur : min), c02Items[0]!);
+  }, [c02Items]);
   const c02Pct = c02SembakoItem ? c02SembakoItem.remainingRatio * 100 : 12.5;
   const c02Critical = c02Pct <= 15;
 
@@ -953,7 +958,9 @@ export function CommandCenterScreen({
                                   : 'Aman'
                             }`,
                             critical: poskoA04Critical,
-                            rights: sembako ? `${sembako.localRights} / ${sembako.granted}` : '15 / 100',
+                            rights: poskoA04MinItem
+                              ? `${poskoA04MinItem.localRights} / ${poskoA04MinItem.granted}`
+                              : '15 / 100',
                           },
                           {
                             id: 'posko-c02' as const,
