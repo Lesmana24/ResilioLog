@@ -754,6 +754,7 @@ export function useReplica(lang: AppLanguage) {
       const stop = dispatch?.stops.find((s) => s.id === stopId);
       if (!dispatch || !stop || stop.status === 'delivered') return false;
 
+      const targetNodeId = stop.toPost.toLowerCase().replace(/[^a-z0-9]/g, '');
       for (const line of stop.items) {
         const res = await doReceive(
           line.itemId,
@@ -762,6 +763,19 @@ export function useReplica(lang: AppLanguage) {
           `${dispatch.id}/${stop.id}${stop.note ? `: ${stop.note}` : ''}`,
         );
         if (!res.ok) return false;
+        const latest = replicaRef.current;
+        if (latest && targetNodeId && targetNodeId !== latest.nodeId) {
+          const transferred = transferRightsFromDonor(
+            latest,
+            line.itemId,
+            latest.nodeId,
+            targetNodeId,
+            line.qty,
+          );
+          if (transferred.ok) {
+            await commitOperation(transferred, '', '');
+          }
+        }
       }
 
       await markCourierDispatchStopDelivered(dispatchId, stopId);
