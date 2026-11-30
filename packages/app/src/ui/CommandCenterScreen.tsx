@@ -1290,16 +1290,18 @@ export function CommandCenterScreen({
                         : 'Hak kuota lokal vs kuota teralokasi per komoditas di posko aktif'}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onApproveReroute('sembako', 100, openSembakoReq?.tag)}
-                    className="flex h-9 items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-bold text-white"
-                  >
-                    <Check className="h-4 w-4" />
-                    <span>
-                      {t.approveReroute} ({lang === 'en' ? '+100 Sembako' : '+100 Sembako'})
-                    </span>
-                  </button>
+                  {poskoA04Critical && (
+                    <button
+                      type="button"
+                      onClick={() => onApproveReroute('sembako', 100, openSembakoReq?.tag)}
+                      className="flex h-9 items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-bold text-white"
+                    >
+                      <Check className="h-4 w-4" />
+                      <span>
+                        {t.approveReroute} ({lang === 'en' ? '+100 Sembako' : '+100 Sembako'})
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
