@@ -893,7 +893,7 @@ export function CommandCenterScreen({
                           {selectedPost.id === 'posko-a04' && poskoA04Critical && (
                             <button
                               type="button"
-                              onClick={() => onApproveReroute('sembako', 100, openSembakoReq?.tag)}
+                              onClick={() => onApproveReroute(poskoA04MinItem?.id ?? 'sembako', 100, openSembakoReq?.tag)}
                               className="rounded-md bg-[#0F172A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#1E293B]"
                             >
                               {t.approveReroute} (+100)
@@ -1079,8 +1079,8 @@ export function CommandCenterScreen({
                           </span>
                           <div className="mt-0.5 font-display text-sm font-bold">
                             {lang === 'en'
-                              ? 'Top-Up Request: +100 Koli Paket Sembako'
-                              : 'Permintaan Top-Up: +100 Koli Paket Sembako'}
+                              ? `Top-Up Request: +100 ${poskoA04MinItem?.unit ?? 'Koli'} ${poskoA04MinItem?.name ?? 'Paket Sembako'}`
+                              : `Permintaan Top-Up: +100 ${poskoA04MinItem?.unit ?? 'Koli'} ${poskoA04MinItem?.name ?? 'Paket Sembako'}`}
                           </div>
                         </div>
                         <span
@@ -1112,7 +1112,7 @@ export function CommandCenterScreen({
                       </p>
                       <button
                         type="button"
-                        onClick={() => onApproveReroute('sembako', 100, openSembakoReq?.tag)}
+                        onClick={() => onApproveReroute(poskoA04MinItem?.id ?? 'sembako', 100, openSembakoReq?.tag)}
                         className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-bold text-white shadow-xs hover:bg-[#1E293B]"
                       >
                         <Check className="h-4 w-4" />
@@ -1259,7 +1259,7 @@ export function CommandCenterScreen({
                       </div>
                       <button
                         type="button"
-                        onClick={() => onApproveReroute('sembako', 100, openSembakoReq?.tag)}
+                        onClick={() => onApproveReroute(poskoA04MinItem?.id ?? 'sembako', 100, openSembakoReq?.tag)}
                         className="flex h-8 shrink-0 items-center gap-1 rounded-lg bg-[#059669] px-3 text-xs font-bold text-white"
                       >
                         <Send className="h-3.5 w-3.5" />
@@ -1302,7 +1302,7 @@ export function CommandCenterScreen({
                   {poskoA04Critical && (
                     <button
                       type="button"
-                      onClick={() => onApproveReroute('sembako', 100, openSembakoReq?.tag)}
+                      onClick={() => onApproveReroute(poskoA04MinItem?.id ?? 'sembako', 100, openSembakoReq?.tag)}
                       className="flex h-9 items-center gap-1.5 rounded-lg bg-[#0F172A] px-3 text-xs font-bold text-white"
                     >
                       <Check className="h-4 w-4" />
