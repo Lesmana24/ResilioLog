@@ -10,7 +10,12 @@ import {
   type Result,
   type Tag,
 } from '@resiliolog/crdt-core';
-import { SyncError, type ChunkProgress } from '@resiliolog/sync';
+import {
+  SyncError,
+  canonicalJson,
+  type ChunkProgress,
+  type SyncEnvelopeLike,
+} from '@resiliolog/sync';
 import {
   ChunkCollector,
   DEFAULT_CHUNK_SIZE,
@@ -115,8 +120,48 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
   const collectorRef = useRef<ChunkCollector>(new ChunkCollector());
   const replicaRef = useRef<Replica | null>(null);
   const lastOnlineBlobRef = useRef<string>('');
+  const envelopeCacheRef = useRef<{
+    nodeId: NodeId;
+    clock: number;
+    state: ResilioState;
+    env: SyncEnvelopeLike;
+    blob: string;
+    chunks?: string[];
+  } | null>(null);
+  const mergeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const recentMergedBlobsRef = useRef<Set<string>>(new Set());
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
+
+  const getOrBuildEnvelope = useCallback((target: Replica) => {
+    const cached = envelopeCacheRef.current;
+    if (
+      cached &&
+      cached.nodeId === target.nodeId &&
+      cached.clock === target.clock &&
+      cached.state === target.state
+    ) {
+      return cached;
+    }
+    const env = buildEnvelope(target, 0, 'full');
+    const blob = encodeEnvelope(env);
+    const entry: {
+      nodeId: NodeId;
+      clock: number;
+      state: ResilioState;
+      env: SyncEnvelopeLike;
+      blob: string;
+      chunks?: string[];
+    } = {
+      nodeId: target.nodeId,
+      clock: target.clock,
+      state: target.state,
+      env,
+      blob,
+    };
+    envelopeCacheRef.current = entry;
+    return entry;
+  }, []);
 
   const pushToast = useCallback(
     (tone: ToastNotice['tone'], title: string, detail: string) => {
@@ -236,36 +281,62 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
     return r;
   }, [currentRow]);
 
-  // Helper to apply incoming encoded envelope and persist atomically
+  // Helper to apply incoming encoded envelope and persist atomically (serialized + deduped)
   const mergeEncodedEnvelope = useCallback(
-    async (blob: string, peerLabel?: string): Promise<Result<Replica, AnyEngineErrorCode>> => {
-      const current = replicaRef.current;
-      if (!current) return err('SCHEMA_INVALID');
-      try {
-        const env = decodeEnvelope(blob);
-        if (env.from === current.nodeId) {
+    (blob: string, peerLabel?: string): Promise<Result<Replica, AnyEngineErrorCode>> => {
+      const runMerge = async (): Promise<Result<Replica, AnyEngineErrorCode>> => {
+        const current = replicaRef.current;
+        if (!current) return err('SCHEMA_INVALID');
+        if (recentMergedBlobsRef.current.has(blob)) {
           return ok(current);
         }
-        const remoteState = env.payload as ResilioState;
-        if (!remoteState || remoteState.schemaVersion !== 1) {
-          return err('SCHEMA_VERSION_MISMATCH');
+        try {
+          const env = decodeEnvelope(blob);
+          if (env.from === current.nodeId) {
+            return ok(current);
+          }
+          const remoteState = env.payload as ResilioState;
+          if (!remoteState || remoteState.schemaVersion !== 1) {
+            return err('SCHEMA_VERSION_MISMATCH');
+          }
+          const merged = applyDelta(current, remoteState, env.until);
+          const stateChanged =
+            merged.clock !== current.clock ||
+            canonicalJson(merged.state) !== canonicalJson(current.state);
+
+          if (stateChanged) {
+            await saveReplicaAtomic(merged);
+            replicaRef.current = merged;
+          }
+          await db.cursors.put({
+            peerId: env.from,
+            until: env.until,
+            lastSyncAt: new Date().toISOString(),
+            ...(peerLabel !== undefined ? { label: peerLabel } : {}),
+          });
+
+          const seen = recentMergedBlobsRef.current;
+          if (seen.size >= 200) {
+            const oldest = seen.values().next().value;
+            if (oldest !== undefined) seen.delete(oldest);
+          }
+          seen.add(blob);
+
+          return ok(stateChanged ? merged : current);
+        } catch (e) {
+          if (e instanceof SyncError) {
+            return err(e.code);
+          }
+          return err('BAD_JSON');
         }
-        const merged = applyDelta(current, remoteState, env.until);
-        await saveReplicaAtomic(merged);
-        await db.cursors.put({
-          peerId: env.from,
-          until: env.until,
-          lastSyncAt: new Date().toISOString(),
-          ...(peerLabel !== undefined ? { label: peerLabel } : {}),
-        });
-        replicaRef.current = merged;
-        return ok(merged);
-      } catch (e) {
-        if (e instanceof SyncError) {
-          return err(e.code);
-        }
-        return err('BAD_JSON');
-      }
+      };
+
+      const queued = mergeQueueRef.current.then(runMerge, runMerge);
+      mergeQueueRef.current = queued.then(
+        () => undefined,
+        () => undefined,
+      );
+      return queued;
     },
     [],
   );
@@ -299,9 +370,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
           kind: 'envelope',
           fromNodeParam: ACTIVE_NODE_PARAM,
           fromNodeId: myNodeId,
-          blob: replicaRef.current
-            ? encodeEnvelope(buildEnvelope(replicaRef.current, 0, 'full'))
-            : '',
+          blob: replicaRef.current ? getOrBuildEnvelope(replicaRef.current).blob : '',
         } satisfies MeshMessage);
         return;
       }
@@ -331,7 +400,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
       ch.close();
       channelRef.current = null;
     };
-  }, [dbReady, replica?.nodeId, mergeEncodedEnvelope, pushToast]);
+  }, [dbReady, replica?.nodeId, getOrBuildEnvelope, mergeEncodedEnvelope, pushToast]);
 
   // Track browser online/offline state and auto-sync when connected
   useEffect(() => {
@@ -340,7 +409,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
       setIsOnline(true);
       const current = replicaRef.current;
       if (current) {
-        const blob = encodeEnvelope(buildEnvelope(current, 0, 'full'));
+        const { blob } = getOrBuildEnvelope(current);
         void publishOnlineEnvelope(current.nodeId, ACTIVE_NODE_PARAM, blob);
       }
     };
@@ -352,7 +421,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [getOrBuildEnvelope]);
 
   // Subscribe to online CRDT relay while internet is available
   useEffect(() => {
@@ -395,8 +464,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
 
       // Auto-sync via BroadcastChannel + Online Relay (when internet is available)
       try {
-        const env = buildEnvelope(result.value, 0, 'full');
-        const blob = encodeEnvelope(env);
+        const { blob } = getOrBuildEnvelope(result.value);
         channelRef.current?.postMessage({
           kind: 'envelope',
           fromNodeParam: ACTIVE_NODE_PARAM,
@@ -410,10 +478,12 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
         // Never block local offline write if sync broadcast fails
       }
 
-      pushToast(tone, successTitle, successDetail);
+      if (successTitle || successDetail) {
+        pushToast(tone, successTitle, successDetail);
+      }
       return result;
     },
-    [pushToast],
+    [getOrBuildEnvelope, pushToast],
   );
 
   const doReceive = useCallback(
@@ -517,24 +587,13 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
         if (resolved.ok) nextReplica = resolved.value;
       }
 
-      // Broadcast updated state to other open tabs as well
-      const res = await commitOperation(
+      return commitOperation(
         ok(nextReplica),
         langRef.current === 'en' ? 'Reroute Approved' : 'Reroute Disetujui',
         langRef.current === 'en'
           ? `Transferred +${qty} quota rights from Posko B-07.`
           : `Mentransfer +${qty} hak kuota dari Posko B-07.`,
       );
-      if (res.ok && channelRef.current) {
-        const blob = encodeEnvelope(buildEnvelope(res.value, 0, 'full'));
-        channelRef.current.postMessage({
-          kind: 'envelope',
-          fromNodeParam: ACTIVE_NODE_PARAM,
-          fromNodeId: res.value.nodeId,
-          blob,
-        } satisfies MeshMessage);
-      }
-      return res;
     },
     [commitOperation],
   );
@@ -573,8 +632,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
   const broadcastDelta = useCallback(async () => {
     const current = replicaRef.current;
     if (!current) return;
-    const env = buildEnvelope(current, 0, 'full');
-    const blob = encodeEnvelope(env);
+    const { env, blob } = getOrBuildEnvelope(current);
 
     channelRef.current?.postMessage({
       kind: 'envelope',
@@ -583,7 +641,9 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
       blob,
     } satisfies MeshMessage);
 
-    const onlineSent = await publishOnlineEnvelope(current.nodeId, ACTIVE_NODE_PARAM, blob);
+    const onlineSent = await publishOnlineEnvelope(current.nodeId, ACTIVE_NODE_PARAM, blob, {
+      force: true,
+    });
 
     await db.cursors.put({
       peerId: 'mesh-broadcast',
@@ -599,7 +659,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
         ? `Sent ${blob.length} chars (CRC ${env.crc32})${onlineSent ? ' via Online Relay & local tabs' : ' to open tabs'}.`
         : `Mengirim ${blob.length} karakter (CRC ${env.crc32})${onlineSent ? ' via Relay Online & tab lokal' : ' ke tab terbuka'}.`,
     );
-  }, [pushToast]);
+  }, [getOrBuildEnvelope, pushToast]);
 
   const getQrChunks = useCallback((): {
     chunks: string[];
@@ -611,16 +671,15 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
     if (!current) {
       return { chunks: [], msgId: '', crc32: '', totalChars: 0 };
     }
-    const env = buildEnvelope(current, 0, 'full');
-    const blob = encodeEnvelope(env);
-    const chunks = chunkBlob(blob, env.msgId, DEFAULT_CHUNK_SIZE);
+    const cached = getOrBuildEnvelope(current);
+    const chunks = (cached.chunks ??= chunkBlob(cached.blob, cached.env.msgId, DEFAULT_CHUNK_SIZE));
     return {
       chunks,
-      msgId: env.msgId,
-      crc32: env.crc32,
-      totalChars: blob.length,
+      msgId: cached.env.msgId,
+      crc32: cached.env.crc32,
+      totalChars: cached.blob.length,
     };
-  }, []);
+  }, [getOrBuildEnvelope]);
 
   const importQrFrame = useCallback(
     async (frameText: string): Promise<Result<ChunkProgress, AnyEngineErrorCode>> => {
@@ -760,31 +819,46 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
     async (dispatchId: string, stopId: string, courierOfficerId: string): Promise<boolean> => {
       const dispatch = courierDispatches.find((d) => d.id === dispatchId);
       const stop = dispatch?.stops.find((s) => s.id === stopId);
-      if (!dispatch || !stop || stop.status === 'delivered') return false;
+      const current = replicaRef.current;
+      if (!dispatch || !stop || stop.status === 'delivered' || !current) return false;
 
       const targetNodeId = stop.toPost.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const counterparty = `${courierOfficerId} → ${stop.toPost}`;
+      const note = `${dispatch.id}/${stop.id}${stop.note ? `: ${stop.note}` : ''}`;
+      let working: Replica = current;
+
       for (const line of stop.items) {
-        const res = await doReceive(
-          line.itemId,
-          line.qty,
-          `${courierOfficerId} → ${stop.toPost}`,
-          `${dispatch.id}/${stop.id}${stop.note ? `: ${stop.note}` : ''}`,
-        );
-        if (!res.ok) return false;
-        const latest = replicaRef.current;
-        if (latest && targetNodeId && targetNodeId !== latest.nodeId) {
+        const target = actingNodeId ? { ...working, nodeId: actingNodeId } : working;
+        const received = receiveGoods(target, line.itemId, line.qty, {
+          wallTime: formatNowIso(),
+          counterparty,
+          note,
+        });
+        if (!received.ok) {
+          pushToast(
+            'error',
+            langRef.current === 'en' ? 'Action Blocked' : 'Aksi Ditolak',
+            getErrorMessage(received.error, langRef.current),
+          );
+          return false;
+        }
+        working = { ...received.value, nodeId: current.nodeId };
+        if (targetNodeId && targetNodeId !== working.nodeId) {
           const transferred = transferRightsFromDonor(
-            latest,
+            working,
             line.itemId,
-            latest.nodeId,
+            working.nodeId,
             targetNodeId,
             line.qty,
           );
           if (transferred.ok) {
-            await commitOperation(transferred, '', '');
+            working = transferred.value;
           }
         }
       }
+
+      const committed = await commitOperation(ok(working), '', '');
+      if (!committed.ok) return false;
 
       await markCourierDispatchStopDelivered(dispatchId, stopId);
       const l = langRef.current;
@@ -797,7 +871,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
       );
       return true;
     },
-    [courierDispatches, doReceive, pushToast],
+    [actingNodeId, commitOperation, courierDispatches, pushToast],
   );
 
   const exportLogJson = useCallback(() => {
