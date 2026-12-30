@@ -1,4 +1,5 @@
-const CACHE_NAME = 'resiliolog-shell-v5';
+const CACHE_NAME = 'resiliolog-shell-v6';
+const FONT_ORIGINS = ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -33,6 +34,25 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  if (FONT_ORIGINS.includes(url.origin)) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request)
+            .then((response) => {
+              if (response && (response.ok || response.type === 'opaque')) {
+                const copy = response.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+              }
+              return response;
+            })
+            .catch(() => cached || Response.error()),
+      ),
+    );
+    return;
+  }
+
   if (url.origin !== self.location.origin) return;
   if (
     url.pathname.startsWith('/@vite') ||
