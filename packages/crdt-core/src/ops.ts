@@ -7,7 +7,7 @@ import {
   bcTransfer,
 } from './bounded-counter';
 import { err, ok } from './errors';
-import { makeLamport, tagOf, tick } from './lamport';
+import { makeLamport, parseTag, tagOf, tick } from './lamport';
 import { orsAdd, orsElements, orsRemove } from './or-set';
 import { pnDec, pnEmpty, pnInc } from './pn-counter';
 import { emptyState } from './state';
@@ -18,6 +18,7 @@ import {
   type ItemId,
   type ItemState,
   type NodeId,
+  type ORSet,
   type OpMeta,
   type Replica,
   type Result,
@@ -341,4 +342,42 @@ export function resolveTopUp(r: Replica, tag: Tag): Result<Replica> {
       topUpQueue: orsRemove(r.state.topUpQueue, [tag]),
     },
   });
+}
+
+/**
+ * Compact tombstones in an OR-Set for tags created at or below `watermarkClock`.
+ * Safe to invoke once all active peers have converged past `watermarkClock`.
+ */
+export function compactORSet<T>(set: ORSet<T>, watermarkClock: number): ORSet<T> {
+  if (watermarkClock <= 0 || set.removed.length === 0) return set;
+
+  const removedSet = new Set(set.removed);
+  const nextAdds: Record<Tag, T> = {};
+  for (const tag of Object.keys(set.adds)) {
+    const el = set.adds[tag];
+    if (el === undefined) continue;
+    if (removedSet.has(tag) && parseTag(tag).c <= watermarkClock) {
+      continue;
+    }
+    nextAdds[tag] = el;
+  }
+
+  const nextRemoved = set.removed.filter((tag) => parseTag(tag).c > watermarkClock);
+  return {
+    adds: nextAdds,
+    removed: nextRemoved,
+  };
+}
+
+/** Compact `distributionLog` and `topUpQueue` tombstones up to `watermarkClock`. */
+export function compactReplica(r: Replica, watermarkClock: number): Replica {
+  if (watermarkClock <= 0) return r;
+  return {
+    ...r,
+    state: {
+      ...r.state,
+      distributionLog: compactORSet(r.state.distributionLog, watermarkClock),
+      topUpQueue: compactORSet(r.state.topUpQueue, watermarkClock),
+    },
+  };
 }
