@@ -30,6 +30,10 @@ export interface PeerCursorRow {
   label?: string;
 }
 
+export function toCanonicalNodeId(raw: string): NodeId {
+  return raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
 export function getNodeParam(): string {
   if (typeof window === 'undefined') return 'posko-a04';
   const raw = new URLSearchParams(window.location.search).get('node')?.trim();

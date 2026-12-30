@@ -53,6 +53,7 @@ import {
   getRatifiedOverrides,
   markCourierDispatchStopDelivered,
   normalizeCourierDispatch,
+  toCanonicalNodeId,
   requestPersistentStorage,
   saveReplicaAtomic,
   upsertCourierDispatch,
@@ -841,7 +842,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
       const current = replicaRef.current;
       if (!dispatch || !stop || stop.status === 'delivered' || !current) return false;
 
-      const targetNodeId = stop.toPost.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const targetNodeId = toCanonicalNodeId(stop.toPost);
       const counterparty = `${courierOfficerId} → ${stop.toPost}`;
       const note = `${dispatch.id}/${stop.id}${stop.note ? `: ${stop.note}` : ''}`;
       let working: Replica = current;
