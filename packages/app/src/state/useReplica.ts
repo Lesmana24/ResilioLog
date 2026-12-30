@@ -123,45 +123,60 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
   const envelopeCacheRef = useRef<{
     nodeId: NodeId;
     clock: number;
+    since: number;
+    type: 'delta' | 'full';
     state: ResilioState;
     env: SyncEnvelopeLike;
     blob: string;
     chunks?: string[];
   } | null>(null);
+  const lastSyncedClockRef = useRef<number>(0);
   const mergeQueueRef = useRef<Promise<void>>(Promise.resolve());
   const recentMergedBlobsRef = useRef<Set<string>>(new Set());
   const langRef = useRef<AppLanguage>(lang);
   langRef.current = lang;
 
-  const getOrBuildEnvelope = useCallback((target: Replica) => {
-    const cached = envelopeCacheRef.current;
-    if (
-      cached &&
-      cached.nodeId === target.nodeId &&
-      cached.clock === target.clock &&
-      cached.state === target.state
-    ) {
-      return cached;
-    }
-    const env = buildEnvelope(target, 0, 'full');
-    const blob = encodeEnvelope(env);
-    const entry: {
-      nodeId: NodeId;
-      clock: number;
-      state: ResilioState;
-      env: SyncEnvelopeLike;
-      blob: string;
-      chunks?: string[];
-    } = {
-      nodeId: target.nodeId,
-      clock: target.clock,
-      state: target.state,
-      env,
-      blob,
-    };
-    envelopeCacheRef.current = entry;
-    return entry;
-  }, []);
+  const getOrBuildEnvelope = useCallback(
+    (target: Replica, since = 0, type: 'delta' | 'full' = 'full') => {
+      const effectiveType: 'delta' | 'full' =
+        type === 'delta' && since > 0 && since < target.clock ? 'delta' : 'full';
+      const effectiveSince = effectiveType === 'delta' ? since : 0;
+      const cached = envelopeCacheRef.current;
+      if (
+        cached &&
+        cached.nodeId === target.nodeId &&
+        cached.clock === target.clock &&
+        cached.since === effectiveSince &&
+        cached.type === effectiveType &&
+        cached.state === target.state
+      ) {
+        return cached;
+      }
+      const env = buildEnvelope(target, effectiveSince, effectiveType);
+      const blob = encodeEnvelope(env);
+      const entry: {
+        nodeId: NodeId;
+        clock: number;
+        since: number;
+        type: 'delta' | 'full';
+        state: ResilioState;
+        env: SyncEnvelopeLike;
+        blob: string;
+        chunks?: string[];
+      } = {
+        nodeId: target.nodeId,
+        clock: target.clock,
+        since: effectiveSince,
+        type: effectiveType,
+        state: target.state,
+        env,
+        blob,
+      };
+      envelopeCacheRef.current = entry;
+      return entry;
+    },
+    [],
+  );
 
   const pushToast = useCallback(
     (tone: ToastNotice['tone'], title: string, detail: string) => {
@@ -464,7 +479,8 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
 
       // Auto-sync via BroadcastChannel + Online Relay (when internet is available)
       try {
-        const { blob } = getOrBuildEnvelope(result.value);
+        const since = lastSyncedClockRef.current;
+        const { blob } = getOrBuildEnvelope(result.value, since, 'delta');
         channelRef.current?.postMessage({
           kind: 'envelope',
           fromNodeParam: ACTIVE_NODE_PARAM,
@@ -474,6 +490,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
         if (typeof navigator !== 'undefined' && navigator.onLine) {
           void publishOnlineEnvelope(result.value.nodeId, ACTIVE_NODE_PARAM, blob);
         }
+        lastSyncedClockRef.current = result.value.clock;
       } catch {
         // Never block local offline write if sync broadcast fails
       }
@@ -632,7 +649,8 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
   const broadcastDelta = useCallback(async () => {
     const current = replicaRef.current;
     if (!current) return;
-    const { env, blob } = getOrBuildEnvelope(current);
+    const since = lastSyncedClockRef.current;
+    const { env, blob } = getOrBuildEnvelope(current, since, 'delta');
 
     channelRef.current?.postMessage({
       kind: 'envelope',
@@ -644,6 +662,7 @@ export function useReplica(lang: AppLanguage, actingNodeId?: NodeId) {
     const onlineSent = await publishOnlineEnvelope(current.nodeId, ACTIVE_NODE_PARAM, blob, {
       force: true,
     });
+    lastSyncedClockRef.current = current.clock;
 
     await db.cursors.put({
       peerId: 'mesh-broadcast',
