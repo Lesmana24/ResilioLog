@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import type { AppLanguage } from './engine/errorMessages';
@@ -6,12 +6,21 @@ import { COPY } from './i18n/translations';
 import { ACTIVE_NODE_PARAM } from './storage/db';
 import { normalizePostId, postIdToNodeId } from './state/postView';
 import { useReplica } from './state/useReplica';
-import { CommandCenterScreen } from './ui/CommandCenterScreen';
-import { CourierScreen } from './ui/CourierScreen';
-import { InventarisScreen } from './ui/InventarisScreen';
 import { LoginScreen, type EntityRole } from './ui/LoginScreen';
 import type { MobileTab } from './ui/MobileBottomNav';
-import { P2PSyncScreen } from './ui/P2PSyncScreen';
+
+const CommandCenterScreen = lazy(() =>
+  import('./ui/CommandCenterScreen').then((m) => ({ default: m.CommandCenterScreen })),
+);
+const CourierScreen = lazy(() =>
+  import('./ui/CourierScreen').then((m) => ({ default: m.CourierScreen })),
+);
+const InventarisScreen = lazy(() =>
+  import('./ui/InventarisScreen').then((m) => ({ default: m.InventarisScreen })),
+);
+const P2PSyncScreen = lazy(() =>
+  import('./ui/P2PSyncScreen').then((m) => ({ default: m.P2PSyncScreen })),
+);
 
 type ViewMode = 'mobile' | 'command';
 
@@ -257,7 +266,9 @@ function ResilioShell() {
 export function App() {
   return (
     <ErrorBoundary>
-      <ResilioShell />
+      <Suspense fallback={null}>
+        <ResilioShell />
+      </Suspense>
     </ErrorBoundary>
   );
 }

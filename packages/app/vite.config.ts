@@ -16,6 +16,27 @@ export default defineConfig({
   preview: {
     allowedHosts: NGROK_HOSTS,
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/dexie') || id.includes('node_modules/fflate') || id.includes('node_modules/zod')) {
+            return 'vendor-data';
+          }
+          if (id.includes('node_modules/qrcode') || id.includes('node_modules/qr-scanner')) {
+            return 'vendor-qr';
+          }
+          if (id.includes('node_modules/lucide-react')) {
+            return 'vendor-icons';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, 'src'),
