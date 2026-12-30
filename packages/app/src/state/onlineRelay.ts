@@ -1,12 +1,97 @@
 import type { NodeId } from '@resiliolog/crdt-core';
 
 const DEFAULT_RELAY_BASE = 'https://ntfy.sh/resiliolog-mesh-v1';
+const DEFAULT_CLUSTER_KEY = 'resiliolog-cluster-v1';
 const MAX_SEEN_BLOBS = 200;
 const PUBLISH_DEDUP_MS = 1500;
 const POLL_SSE_OPEN_MS = 20_000;
 const POLL_FALLBACK_MS = 8_000;
 
 let lastPublished: { nodeId: NodeId; blob: string; at: number } | null = null;
+let cachedAesKeyPromise: Promise<CryptoKey | null> | null = null;
+
+function getClusterKeySecret(): string {
+  const configured =
+    typeof import.meta !== 'undefined'
+      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.[
+          'VITE_SYNC_CLUSTER_KEY'
+        ]
+      : undefined;
+  return configured && configured.trim().length > 0 ? configured.trim() : DEFAULT_CLUSTER_KEY;
+}
+
+async function getAesGcmKey(): Promise<CryptoKey | null> {
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    return null;
+  }
+  if (!cachedAesKeyPromise) {
+    cachedAesKeyPromise = (async () => {
+      try {
+        const secretBytes = new TextEncoder().encode(getClusterKeySecret());
+        const hash = await crypto.subtle.digest('SHA-256', secretBytes);
+        return await crypto.subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, [
+          'encrypt',
+          'decrypt',
+        ]);
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return cachedAesKeyPromise;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]!);
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const binary = atob(b64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+async function encryptRelayPayload(plaintext: string): Promise<string> {
+  const key = await getAesGcmKey();
+  if (!key) return plaintext;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encoded = new TextEncoder().encode(plaintext);
+  const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+  return JSON.stringify({
+    enc: 'aes-gcm-v1',
+    iv: bytesToBase64(iv),
+    ct: bytesToBase64(new Uint8Array(cipherBuf)),
+  });
+}
+
+async function decryptRelayPayload(payloadStr: string): Promise<string | null> {
+  try {
+    const maybeEnc = JSON.parse(payloadStr) as { enc?: string; iv?: string; ct?: string };
+    if (maybeEnc && maybeEnc.enc === 'aes-gcm-v1') {
+      if (typeof maybeEnc.iv !== 'string' || typeof maybeEnc.ct !== 'string') return null;
+      const key = await getAesGcmKey();
+      if (!key) return null;
+      const iv = base64ToBytes(maybeEnc.iv);
+      const ct = base64ToBytes(maybeEnc.ct);
+      const plainBuf = await crypto.subtle.decrypt(
+        { name: 'AES-GCM', iv: iv as Uint8Array<ArrayBuffer> },
+        key,
+        ct as Uint8Array<ArrayBuffer>,
+      );
+      return new TextDecoder().decode(plainBuf);
+    }
+    return payloadStr;
+  } catch {
+    return null;
+  }
+}
 
 function getRelayBaseUrl(): string {
   const configured =
@@ -26,7 +111,7 @@ export interface OnlineRelayMessage {
   blob: string;
 }
 
-function parseRelayLine(
+async function parseRelayLine(
   rawLine: string,
   myNodeId: NodeId,
   seenBlobs: Set<string>,
@@ -40,7 +125,9 @@ function parseRelayLine(
       onEventId?.(wrapper.id);
     }
     const payloadStr = typeof wrapper.message === 'string' ? wrapper.message : rawLine;
-    const parsed = JSON.parse(payloadStr) as Partial<OnlineRelayMessage>;
+    const decrypted = await decryptRelayPayload(payloadStr);
+    if (!decrypted) return;
+    const parsed = JSON.parse(decrypted) as Partial<OnlineRelayMessage>;
     if (
       typeof parsed.fromNodeId === 'string' &&
       parsed.fromNodeId !== myNodeId &&
@@ -89,16 +176,19 @@ export async function publishOnlineEnvelope(
     return true;
   }
   try {
+    const body = await encryptRelayPayload(
+      JSON.stringify({
+        fromNodeId: nodeId,
+        fromNodeParam: nodeParam,
+        blob,
+      } satisfies OnlineRelayMessage),
+    );
     const res = await fetch(getRelayBaseUrl(), {
       method: 'POST',
       headers: {
         'Content-Type': 'text/plain;charset=UTF-8',
       },
-      body: JSON.stringify({
-        fromNodeId: nodeId,
-        fromNodeParam: nodeParam,
-        blob,
-      } satisfies OnlineRelayMessage),
+      body,
     });
     if (res.ok) {
       lastPublished = { nodeId, blob, at: Date.now() };
@@ -137,7 +227,7 @@ export function subscribeOnlineEnvelopes(
       source = new EventSource(`${baseUrl}/sse?since=10m`);
       source.onmessage = (event: MessageEvent<string>) => {
         if (!closed) {
-          parseRelayLine(event.data, myNodeId, seenBlobs, onEnvelope, updateEventId);
+          void parseRelayLine(event.data, myNodeId, seenBlobs, onEnvelope, updateEventId);
         }
       };
       source.onerror = () => {
@@ -160,7 +250,7 @@ export function subscribeOnlineEnvelopes(
       for (const line of text.split('\n')) {
         const trimmed = line.trim();
         if (trimmed) {
-          parseRelayLine(trimmed, myNodeId, seenBlobs, onEnvelope, updateEventId);
+          await parseRelayLine(trimmed, myNodeId, seenBlobs, onEnvelope, updateEventId);
         }
       }
     } catch {
