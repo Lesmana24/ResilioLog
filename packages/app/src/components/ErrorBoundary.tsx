@@ -37,6 +37,13 @@ export class ErrorBoundary extends Component<Props, State> {
           <p className="mt-1 text-sm text-red-800">
             {this.state.error?.message ?? 'Unexpected error occurred.'}
           </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-3 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-800"
+          >
+            Muat Ulang Aplikasi
+          </button>
         </div>
       );
     }
