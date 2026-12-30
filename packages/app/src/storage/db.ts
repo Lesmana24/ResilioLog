@@ -64,8 +64,9 @@ function generateNodeId(): NodeId {
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     crypto.getRandomValues(bytes);
   } else {
+    const seed = Date.now();
     for (let i = 0; i < 8; i++) {
-      bytes[i] = (i * 37 + 13) % 256;
+      bytes[i] = Math.floor(Math.random() * 256) ^ ((seed >> ((i % 4) * 8)) & 0xff);
     }
   }
   let id = '';
